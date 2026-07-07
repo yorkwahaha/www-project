@@ -86,4 +86,20 @@ describe('trust level preview copy (phase 45)', () => {
     expect(resultsHtml).toMatch(/收集中不顯示票數/);
     expect(voteHtml).not.toMatch(/總票數|0\s*%|排名第/);
   });
+
+  it('public policy copy blocks paid vote power and manipulation loopholes', async () => {
+    const faqHtml = await readFile(join(process.cwd(), 'public/faq.html'), 'utf8');
+    const trustHtml = await readFile(
+      join(process.cwd(), 'public/trust-levels.html'),
+      'utf8',
+    );
+
+    expect(faqHtml).toMatch(/哪些行為會被限制或停權/);
+    expect(faqHtml).toMatch(/多個帳號|自動化工具刷票/);
+    expect(faqHtml).toMatch(/購買、交換、威脅、獎勵或誘導/);
+    expect(faqHtml).toMatch(/不能增加票權、改變結果、提早看到未公開統計/);
+    expect(trustHtml).toMatch(/不能.*投票資格、票權或未公開結果/);
+    expect(trustHtml).toMatch(/刷票、灌票、買票、交換投票、誘導投票/);
+    expect(trustHtml).toMatch(/攻擊、羞辱、騷擾、歧視、公開個資/);
+  });
 });

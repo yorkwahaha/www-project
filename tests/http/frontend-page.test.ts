@@ -429,6 +429,9 @@ describe('frontend static routes', () => {
       expect(faqBody).toContain('mvp-info-page');
       expect(faqBody).toContain('收集中');
       expect(faqBody).toContain('此問卷已結束公開鎖定期，並由發起者下架。');
+      expect(faqBody).toContain('哪些行為會被限制或停權？');
+      expect(faqBody).toContain('使用自動化工具刷票');
+      expect(faqBody).toContain('不能增加票權、改變結果、提早看到未公開統計');
       expect(faqBody).toContain('href="/trust-levels"');
       expect(faqBody).not.toMatch(/option_id|shard_id|vote_token/i);
 
@@ -439,8 +442,10 @@ describe('frontend static routes', () => {
       expect(trustBody).toContain('高信任分用戶');
       expect(trustBody).toContain('所有等級皆不得使用的功能');
       expect(trustBody).toContain('查看計票期間數據');
+      expect(trustBody).toContain('投票資格、票權或未公開結果');
+      expect(trustBody).toContain('刷票、灌票、買票、交換投票、誘導投票');
+      expect(trustBody).toContain('攻擊、羞辱、騷擾、歧視、公開個資');
       expect(trustBody).not.toContain('優質用戶');
-      expect(trustBody).not.toContain('繞過投票資格限制');
       expect(trustBody).toContain('每日 2 則');
       expect(trustBody).toContain('政治／高風險');
       expect(trustBody).toContain('如何提升等級');

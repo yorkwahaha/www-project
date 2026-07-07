@@ -67,13 +67,13 @@ describe('Phase 313 deployment plan dry run checkpoint (static guards)', () => {
     const smoke = await readFile(join(process.cwd(), SMOKE_SCRIPT), 'utf8');
     const migrationFiles = await readdir(join(process.cwd(), 'migrations'));
 
-    expect(migrationFiles.filter((f) => f.endsWith('.sql'))).toHaveLength(12);
+    expect(migrationFiles.filter((f) => f.endsWith('.sql'))).toHaveLength(13);
     expect(migrate).toContain('DATABASE_URL');
     expect(migrate).toContain('schema_migrations');
     expect(smoke).toContain('/home/feed');
     expect(smoke).toContain('/frontend/public-mvp-home.js');
     expect(smoke).toContain('vote-by-index');
-    expect(doc).toContain('12 migration');
+    expect(doc).toContain('13 migration');
   });
 
   it('does not add deploy scripts to scripts directory', async () => {

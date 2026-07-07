@@ -5,6 +5,11 @@ import pg from 'pg';
 const REQUIRED_TEST_DATABASE = 'www_test';
 
 const BUSINESS_TABLES = [
+  'abuse_review_case_events',
+  'abuse_review_actions',
+  'abuse_review_cases',
+  'abuse_audit_events',
+  'http_rate_limit_counters',
   'poll_quality_feedback_aggregate',
   'user_sessions',
   'creator_sessions',

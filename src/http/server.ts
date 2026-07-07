@@ -5,6 +5,7 @@ import type { PollService } from '../polls/service.js';
 import type { PublicFeedQuery } from '../polls/types.js';
 import type { PublicNoticeService } from '../public-notices/service.js';
 import { sendJson } from './json.js';
+import type { AbuseAuditEventRepository } from '../abuse/audit.js';
 import {
   createHttpRateLimiter,
   type HttpRateLimitBucket,
@@ -60,7 +61,8 @@ export type HttpServerOptions = {
   };
   loginSession?: LoginSessionRouteOptions;
   registration?: RegistrationRouteOptions;
-  rateLimit?: false | HttpRateLimitOptions;
+  rateLimit?: false | HttpRateLimitOptions | HttpRateLimiter;
+  abuseAudit?: AbuseAuditEventRepository;
 };
 
 export function createHttpServer(options: HttpServerOptions) {
@@ -103,7 +105,9 @@ export function createHttpServer(options: HttpServerOptions) {
     : null;
   const rateLimiter = options.rateLimit === false
     ? null
-    : createHttpRateLimiter(options.rateLimit);
+    : isHttpRateLimiter(options.rateLimit)
+      ? options.rateLimit
+      : createHttpRateLimiter(options.rateLimit);
 
   return createServer(async (req, res) => {
     try {
@@ -120,6 +124,7 @@ export function createHttpServer(options: HttpServerOptions) {
         loginSessionRoutes,
         registrationRoutes,
         rateLimiter,
+        options.abuseAudit ?? null,
       );
     } catch {
       sendJson(res, 500, { error: 'INTERNAL_ERROR', message: 'Internal server error' });
@@ -127,6 +132,11 @@ export function createHttpServer(options: HttpServerOptions) {
   });
 }
 
+function isHttpRateLimiter(
+  value: false | HttpRateLimitOptions | HttpRateLimiter | undefined,
+): value is HttpRateLimiter {
+  return typeof value === 'object' && value !== null && 'check' in value;
+}
 function getHttpRateLimitBucket(
   method: string,
   path: string,
@@ -169,19 +179,36 @@ function getHttpRateLimitBucket(
   return null;
 }
 
-function rejectRateLimitedRequest(
+async function rejectRateLimitedRequest(
   req: IncomingMessage,
   res: ServerResponse,
   rateLimiter: HttpRateLimiter | null,
   bucket: HttpRateLimitBucket,
-): boolean {
+  method: string,
+  path: string,
+  abuseAudit: AbuseAuditEventRepository | null,
+): Promise<boolean> {
   if (rateLimiter === null) {
     return false;
   }
 
-  const result = rateLimiter.check(req, bucket);
+  const result = await rateLimiter.check(req, bucket);
   if (result.allowed) {
     return false;
+  }
+
+  if (abuseAudit) {
+    await abuseAudit.recordEvent({
+      eventType: 'rate_limit_exceeded',
+      targetType: 'http_client',
+      clientKeyHash: result.clientKeyHash,
+      severity: 'warning',
+      metadata: {
+        bucket,
+        method,
+        route_pattern: getHttpRateLimitAuditRoute(method, path),
+      },
+    }).catch(() => undefined);
   }
 
   const payload = JSON.stringify({
@@ -197,6 +224,24 @@ function rejectRateLimitedRequest(
   return true;
 }
 
+function getHttpRateLimitAuditRoute(method: string, path: string): string {
+  if (method === 'POST' && (path === '/login/session' || path === '/registration')) {
+    return path;
+  }
+  if (method === 'PUT' && path === '/users/me/profile') {
+    return '/users/me/profile';
+  }
+  if (path.startsWith('/creator/polls/')) {
+    return '/creator/polls/:pollId';
+  }
+  if (path.startsWith('/polls/')) {
+    return '/polls/:pollId';
+  }
+  if (path.startsWith('/admin/')) {
+    return '/admin/:adminRoute';
+  }
+  return path;
+}
 async function routeRequest(
   req: IncomingMessage,
   res: ServerResponse,
@@ -210,6 +255,7 @@ async function routeRequest(
   loginSessionRoutes: ReturnType<typeof createLoginSessionRouteHandlers> | null,
   registrationRoutes: ReturnType<typeof createRegistrationRouteHandlers> | null,
   rateLimiter: HttpRateLimiter | null,
+  abuseAudit: AbuseAuditEventRepository | null,
 ): Promise<void> {
   const method = req.method ?? 'GET';
   const url = new URL(req.url ?? '/', 'http://localhost');
@@ -217,7 +263,15 @@ async function routeRequest(
   const rateLimitBucket = getHttpRateLimitBucket(method, path);
   if (
     rateLimitBucket !== null &&
-    rejectRateLimitedRequest(req, res, rateLimiter, rateLimitBucket)
+    (await rejectRateLimitedRequest(
+      req,
+      res,
+      rateLimiter,
+      rateLimitBucket,
+      method,
+      path,
+      abuseAudit,
+    ))
   ) {
     return;
   }

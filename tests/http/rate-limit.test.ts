@@ -18,6 +18,7 @@ const validBody = {
 function createRegistrationServer(options: {
   clock: () => number;
   verifier?: TrustedCredentialVerifier;
+  trustedProxyIps?: readonly string[];
 }) {
   const repository = createInMemoryPollRepository();
   const verifier = options.verifier ?? ((req) => {
@@ -36,6 +37,7 @@ function createRegistrationServer(options: {
     rateLimit: {
       clock: options.clock,
       rules: { auth: { windowMs: 60_000, max: 1 } },
+      trustedProxy: { trustedProxyIps: options.trustedProxyIps },
     },
   });
 }
@@ -45,6 +47,7 @@ async function postRegistration(
   options: {
     token?: string;
     forwardedFor?: string;
+    forwarded?: string;
     body?: unknown;
   } = {},
 ): Promise<{
@@ -61,6 +64,9 @@ async function postRegistration(
       ...(options.forwardedFor === undefined
         ? {}
         : { 'X-Forwarded-For': options.forwardedFor }),
+      ...(options.forwarded === undefined
+        ? {}
+        : { Forwarded: options.forwarded }),
     },
     body: JSON.stringify(options.body ?? validBody),
   });
@@ -120,6 +126,43 @@ describe('HTTP runtime rate limiting', () => {
     });
   });
 
+
+  it('uses forwarded client IP only when the socket peer is explicitly trusted', async () => {
+    const server = createRegistrationServer({
+      clock: () => 1_000,
+      trustedProxyIps: ['127.0.0.1', '::1'],
+    });
+
+    await withServer(server, async (baseUrl) => {
+      const first = await postRegistration(baseUrl, { forwardedFor: '203.0.113.10' });
+      const second = await postRegistration(baseUrl, {
+        forwardedFor: '203.0.113.11',
+        token: 'invalid-token',
+      });
+
+      expect(first.status).toBe(201);
+      expect(second.status).not.toBe(429);
+      expect(second.retryAfter).toBeNull();
+    });
+  });
+
+  it('honors the standard Forwarded header from trusted proxies', async () => {
+    const server = createRegistrationServer({
+      clock: () => 1_000,
+      trustedProxyIps: ['127.0.0.1', '::1'],
+    });
+
+    await withServer(server, async (baseUrl) => {
+      const first = await postRegistration(baseUrl, { forwarded: 'for=203.0.113.20' });
+      const second = await postRegistration(baseUrl, {
+        forwarded: 'for=203.0.113.21',
+        token: 'invalid-token',
+      });
+
+      expect(first.status).toBe(201);
+      expect(second.status).not.toBe(429);
+    });
+  });
   it('does not trust spoofed forwarded IP headers for limiter keying', async () => {
     const server = createRegistrationServer({ clock: () => 1_000 });
 

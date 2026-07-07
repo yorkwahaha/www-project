@@ -56,7 +56,7 @@ describe('Phase 316-A deployment operator input discovery checkpoint (static gua
     const migrationFiles = await readdir(join(process.cwd(), 'migrations'));
     const sqlFiles = migrationFiles.filter((name) => name.endsWith('.sql'));
 
-    expect(sqlFiles.length).toBe(12);
-    expect(doc).toContain('12');
+    expect(sqlFiles.length).toBe(13);
+    expect(doc).toContain('13');
   });
 });

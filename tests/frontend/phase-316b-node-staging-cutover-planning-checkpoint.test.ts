@@ -38,8 +38,9 @@ describe('Phase 316-B Node staging cutover planning checkpoint (static guards)',
     expect(packageJson).toContain('"start": "node dist/index.js"');
     expect(packageJson).toContain('"engines"');
     expect(packageJson).toContain('>=20');
+    expect(packageJson).toContain('"dependencies"');
     expect(packageJson).toContain('"pg"');
-    expect(doc).toContain('devDependencies');
+    expect(doc).toContain('production dependency');
   });
 
   it('keeps plan-only posture and no deploy scripts', async () => {

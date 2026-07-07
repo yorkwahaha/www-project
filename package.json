@@ -25,8 +25,10 @@
   "devDependencies": {
     "@types/node": "^22.15.29",
     "@types/pg": "^8.15.2",
-    "pg": "^8.16.0",
     "typescript": "^5.8.3",
     "vitest": "^3.1.4"
+  },
+  "dependencies": {
+    "pg": "^8.16.0"
   }
 }

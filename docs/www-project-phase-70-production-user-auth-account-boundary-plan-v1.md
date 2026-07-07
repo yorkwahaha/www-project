@@ -274,7 +274,7 @@ Recommended next implementation prompt:
 ```text
 Execute WWW Project Phase 70A — Production User Auth Resolver Foundation.
 
-Repo: E:\Desktop\WWW project
+Repo: I:\Projects\WWW project
 Branch: master
 
 Mode: GPT-5.5 High.

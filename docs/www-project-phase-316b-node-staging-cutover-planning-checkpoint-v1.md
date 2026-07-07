@@ -45,7 +45,7 @@
 | No Cloudflare Workers / wrangler / Temporary Accounts work | **Out of scope** |
 | No deploy scripts added | **Confirmed** |
 | No Worker adapter implementation | **Confirmed** |
-| `pg` dependency placement unchanged | **Confirmed** — packaging risk documented only |
+| `pg` dependency placement | **Closed by post-plan cleanup** — `pg` is a production dependency in current `package.json`; historical Phase 316-B-plan documented the risk before this cleanup |
 
 ---
 
@@ -174,14 +174,14 @@ Use when staging should mirror production auth, cookie, and origin rules. **No s
 
 ---
 
-## 7. Known packaging risk — `pg` in devDependencies
+## 7. Packaging status — `pg` production dependency
 
 | Item | Detail |
 |------|--------|
-| Current placement | `pg` is listed under `devDependencies` in `package.json` |
-| Risk | Deployment hosts running `npm ci --omit=dev` may **fail at runtime** when `import 'pg'` resolves from `src/db/client.ts` |
-| Phase 316-B-plan action | **Document only — do not fix in this phase** |
-| Follow-up | Address in Phase 316-B-prep or 316-B-execute if operator channel uses production-only dependency install |
+| Current placement | `pg` is listed under `dependencies` in current `package.json` |
+| Closed risk | Deployment hosts running `npm ci --omit=dev` retain the PostgreSQL client required by `import 'pg'` in `src/db/client.ts` |
+| Post-plan cleanup action | Moved `pg` from `devDependencies` to production `dependencies` and refreshed `package-lock.json` |
+| Follow-up | During cutover, verify the operator channel can run with production-only dependency install (`npm ci --omit=dev`) |
 
 ---
 
@@ -227,7 +227,7 @@ Phase 316-CF-A concluded Cloudflare Workers is **suitable only after adapter** a
 
 ## 11. Conclusion
 
-**Staging deployment status: BLOCKED** pending operator inputs M-1 through M-10. Phase 316-B-plan records the Node-compatible staging cutover plan, verified requirements, cutover sequence, production-parity env guidance, and `pg` packaging risk. **No deployment** and **no target migration** were performed. **No production deployment approval** is granted by this phase.
+**Staging deployment status: BLOCKED** pending operator inputs M-1 through M-10. Phase 316-B-plan records the Node-compatible staging cutover plan, verified requirements, cutover sequence, production-parity env guidance, and `pg` production dependency cleanup status. **No deployment** and **no target migration** were performed. **No production deployment approval** is granted by this phase.
 
 **Next step:** Operator closes M-1 through M-10, documents deployment channel and staging base URL, records sign-off, then executes a successor cutover phase (e.g. Phase 316-B-execute).
 

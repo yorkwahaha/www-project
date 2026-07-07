@@ -112,7 +112,14 @@ describe('Phase 180-R quality feedback write API runtime review checkpoint', () 
 
     expect(server).toContain('/quality-feedback');
     expect(server).toContain('handlePostQualityFeedback');
-    expect(server).not.toMatch(
+    // Static frontend asset routes carry these tokens only as served filenames
+    // (e.g. official-vote-pre-vote-hints.js, quality-feedback-badge.js). This
+    // guard is about API route/handler entanglement, so exclude asset lines.
+    const apiRoutingSurface = server
+      .split('\n')
+      .filter((line) => !line.includes('frontend/'))
+      .join('\n');
+    expect(apiRoutingSurface).not.toMatch(
       /quality-feedback[\s\S]*official-vote|official-vote[\s\S]*quality-feedback/i,
     );
   });

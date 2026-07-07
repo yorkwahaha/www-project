@@ -4,7 +4,7 @@ import { getHealthStatus } from '../milestone.js';
 import type { PollService } from '../polls/service.js';
 import type { PublicFeedQuery } from '../polls/types.js';
 import type { PublicNoticeService } from '../public-notices/service.js';
-import { sendJson } from './json.js';
+import { MAX_REQUEST_BODY_BYTES, sendJson } from './json.js';
 import type { AbuseAuditEventRepository } from '../abuse/audit.js';
 import {
   createHttpRateLimiter,
@@ -111,6 +111,14 @@ export function createHttpServer(options: HttpServerOptions) {
 
   return createServer(async (req, res) => {
     try {
+      const declaredLength = Number(req.headers['content-length']);
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BODY_BYTES) {
+        sendJson(res, 413, {
+          error: 'PAYLOAD_TOO_LARGE',
+          message: 'Request body is too large',
+        });
+        return;
+      }
       await routeRequest(
         req,
         res,
@@ -699,8 +707,35 @@ async function routeRequest(
     return;
   }
 
+  if (method === 'GET' && path === '/frontend/public-create-poll-form-layout.js') {
+    await sendPublicFile(
+      res,
+      'frontend/public-create-poll-form-layout.js',
+      'text/javascript; charset=utf-8',
+    );
+    return;
+  }
+
   if (method === 'GET' && path === '/frontend/vote-page.js') {
     await sendPublicFile(res, 'frontend/vote-page.js', 'text/javascript; charset=utf-8');
+    return;
+  }
+
+  if (method === 'GET' && path === '/frontend/official-vote-pre-vote-hints.js') {
+    await sendPublicFile(
+      res,
+      'frontend/official-vote-pre-vote-hints.js',
+      'text/javascript; charset=utf-8',
+    );
+    return;
+  }
+
+  if (method === 'GET' && path === '/frontend/post-vote-quality-feedback.js') {
+    await sendPublicFile(
+      res,
+      'frontend/post-vote-quality-feedback.js',
+      'text/javascript; charset=utf-8',
+    );
     return;
   }
 
@@ -757,6 +792,11 @@ async function routeRequest(
     return;
   }
 
+  if (method === 'GET' && path === '/frontend/faq-page.js') {
+    await sendPublicFile(res, 'frontend/faq-page.js', 'text/javascript; charset=utf-8');
+    return;
+  }
+
   if (method === 'GET' && path === '/trust-levels') {
     await sendPublicFile(res, 'trust-levels.html', 'text/html; charset=utf-8');
     return;
@@ -771,6 +811,15 @@ async function routeRequest(
     await sendPublicFile(
       res,
       'frontend/my-polls-page.js',
+      'text/javascript; charset=utf-8',
+    );
+    return;
+  }
+
+  if (method === 'GET' && path === '/frontend/public-creator-owned-poll-layout.js') {
+    await sendPublicFile(
+      res,
+      'frontend/public-creator-owned-poll-layout.js',
       'text/javascript; charset=utf-8',
     );
     return;

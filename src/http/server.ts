@@ -5,6 +5,12 @@ import type { PollService } from '../polls/service.js';
 import type { PublicFeedQuery } from '../polls/types.js';
 import type { PublicNoticeService } from '../public-notices/service.js';
 import { sendJson } from './json.js';
+import {
+  createHttpRateLimiter,
+  type HttpRateLimitBucket,
+  type HttpRateLimiter,
+  type HttpRateLimitOptions,
+} from './rate-limit.js';
 import { createAdminRouteHandlers, type AdminCorrectionServices } from './admin-routes.js';
 import type { AdminAuth } from './admin-auth.js';
 import {
@@ -54,6 +60,7 @@ export type HttpServerOptions = {
   };
   loginSession?: LoginSessionRouteOptions;
   registration?: RegistrationRouteOptions;
+  rateLimit?: false | HttpRateLimitOptions;
 };
 
 export function createHttpServer(options: HttpServerOptions) {
@@ -94,6 +101,9 @@ export function createHttpServer(options: HttpServerOptions) {
   const registrationRoutes = options.registration
     ? createRegistrationRouteHandlers(options.registration)
     : null;
+  const rateLimiter = options.rateLimit === false
+    ? null
+    : createHttpRateLimiter(options.rateLimit);
 
   return createServer(async (req, res) => {
     try {
@@ -109,11 +119,82 @@ export function createHttpServer(options: HttpServerOptions) {
         creatorPollRoutes,
         loginSessionRoutes,
         registrationRoutes,
+        rateLimiter,
       );
     } catch {
       sendJson(res, 500, { error: 'INTERNAL_ERROR', message: 'Internal server error' });
     }
   });
+}
+
+function getHttpRateLimitBucket(
+  method: string,
+  path: string,
+): HttpRateLimitBucket | null {
+  if (method === 'POST' && (path === '/login/session' || path === '/registration')) {
+    return 'auth';
+  }
+
+  if (method === 'PUT' && path === '/users/me/profile') {
+    return 'account_write';
+  }
+
+  if (
+    (method === 'POST' || method === 'DELETE') &&
+    (path === '/creator/session' ||
+      path === '/creator/polls' ||
+      /^\/creator\/polls\/[^/]+(?:\/(?:cancel|close|unpublish))?$/.test(path))
+  ) {
+    return 'creator_write';
+  }
+
+  if (
+    method === 'POST' &&
+    (path === '/polls' ||
+      /^\/polls\/[^/]+\/(?:reference-answer|cancel|close|unpublish|vote|vote-by-index|quality-feedback)$/.test(
+        path,
+      ))
+  ) {
+    return 'poll_write';
+  }
+
+  if (method === 'DELETE' && /^\/polls\/[^/]+$/.test(path)) {
+    return 'poll_write';
+  }
+
+  if (method === 'POST' && path.startsWith('/admin/')) {
+    return 'admin_write';
+  }
+
+  return null;
+}
+
+function rejectRateLimitedRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  rateLimiter: HttpRateLimiter | null,
+  bucket: HttpRateLimitBucket,
+): boolean {
+  if (rateLimiter === null) {
+    return false;
+  }
+
+  const result = rateLimiter.check(req, bucket);
+  if (result.allowed) {
+    return false;
+  }
+
+  const payload = JSON.stringify({
+    error: 'RATE_LIMITED',
+    message: 'Too many requests. Please wait and try again.',
+  });
+  res.writeHead(429, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(payload),
+    'Retry-After': String(result.retryAfterSeconds),
+  });
+  res.end(payload);
+  return true;
 }
 
 async function routeRequest(
@@ -128,10 +209,18 @@ async function routeRequest(
   creatorPollRoutes: ReturnType<typeof createCreatorPollRouteHandlers> | null,
   loginSessionRoutes: ReturnType<typeof createLoginSessionRouteHandlers> | null,
   registrationRoutes: ReturnType<typeof createRegistrationRouteHandlers> | null,
+  rateLimiter: HttpRateLimiter | null,
 ): Promise<void> {
   const method = req.method ?? 'GET';
   const url = new URL(req.url ?? '/', 'http://localhost');
   const path = url.pathname;
+  const rateLimitBucket = getHttpRateLimitBucket(method, path);
+  if (
+    rateLimitBucket !== null &&
+    rejectRateLimitedRequest(req, res, rateLimiter, rateLimitBucket)
+  ) {
+    return;
+  }
 
   if (method === 'GET' && path === '/health') {
     sendJson(res, 200, getHealthStatus());

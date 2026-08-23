@@ -16,6 +16,7 @@ export type InMemoryCorrectionRepository = CorrectionRepository & {
   readonly decisionLogs: unknown[];
   readonly correctionLogs: unknown[];
   readonly publicNotices: unknown[];
+  readonly governanceEvents: unknown[];
   ensureAdmin(userId: string, status?: AdminUserRow['status']): AdminUserRow;
   setPoll(poll: PollRow): void;
   setOptions(pollId: string, options: PollOptionRow[]): void;
@@ -29,6 +30,7 @@ export function createInMemoryCorrectionRepository(): InMemoryCorrectionReposito
   const decisionLogs: unknown[] = [];
   const correctionLogs: unknown[] = [];
   const publicNotices: unknown[] = [];
+  const governanceEvents: unknown[] = [];
 
   return {
     admins,
@@ -38,6 +40,7 @@ export function createInMemoryCorrectionRepository(): InMemoryCorrectionReposito
     decisionLogs,
     correctionLogs,
     publicNotices,
+    governanceEvents,
 
     ensureAdmin(userId, status = 'active') {
       const now = new Date();

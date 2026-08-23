@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { getHealthStatus } from '../milestone.js';
 import type { PollService } from '../polls/service.js';
 import type { PublicFeedQuery } from '../polls/types.js';
+import type { PublicGovernanceEventService } from '../governance/service.js';
 import type { PublicNoticeService } from '../public-notices/service.js';
 import { MAX_REQUEST_BODY_BYTES, sendJson } from './json.js';
 import type { AbuseAuditEventRepository } from '../abuse/audit.js';
@@ -20,6 +21,7 @@ import {
 import { createCreatorPollRouteHandlers } from './creator-poll-routes.js';
 import { handleAdminRouteError } from './admin-error.js';
 import { createPollRouteHandlers } from './poll-routes.js';
+import { createGovernanceEventRouteHandlers } from './governance-event-routes.js';
 import { createPublicNoticeRouteHandlers } from './public-notice-routes.js';
 import {
   createDefaultTestUserAuthResolver,
@@ -55,6 +57,7 @@ export type HttpServerOptions = {
   adminCorrection?: AdminCorrectionServices;
   adminAuth?: AdminAuth;
   publicNoticeService?: PublicNoticeService;
+  publicGovernanceEventService?: PublicGovernanceEventService;
   creatorSession?: {
     service: CreatorSessionService;
     config: CreatorSessionConfig;
@@ -81,6 +84,9 @@ export function createHttpServer(options: HttpServerOptions) {
     : null;
   const publicNoticeRoutes = options.publicNoticeService
     ? createPublicNoticeRouteHandlers(options.publicNoticeService)
+    : null;
+  const publicGovernanceEventRoutes = options.publicGovernanceEventService
+    ? createGovernanceEventRouteHandlers(options.publicGovernanceEventService)
     : null;
   const creatorSessionRoutes = options.creatorSession
     ? createCreatorSessionRouteHandlers(
@@ -127,6 +133,7 @@ export function createHttpServer(options: HttpServerOptions) {
         adminRoutes,
         options.adminAuth ?? null,
         publicNoticeRoutes,
+        publicGovernanceEventRoutes,
         creatorSessionRoutes,
         creatorPollRoutes,
         loginSessionRoutes,
@@ -258,6 +265,7 @@ async function routeRequest(
   adminRoutes: ReturnType<typeof createAdminRouteHandlers> | null,
   adminAuth: AdminAuth | null,
   publicNoticeRoutes: ReturnType<typeof createPublicNoticeRouteHandlers> | null,
+  publicGovernanceEventRoutes: ReturnType<typeof createGovernanceEventRouteHandlers> | null,
   creatorSessionRoutes: ReturnType<typeof createCreatorSessionRouteHandlers> | null,
   creatorPollRoutes: ReturnType<typeof createCreatorPollRouteHandlers> | null,
   loginSessionRoutes: ReturnType<typeof createLoginSessionRouteHandlers> | null,
@@ -709,6 +717,30 @@ async function routeRequest(
     return;
   }
 
+  if (method === 'GET' && path === '/governance-events') {
+    if (!publicGovernanceEventRoutes) {
+      sendJson(res, 200, { events: [] });
+      return;
+    }
+    await publicGovernanceEventRoutes.handleGetRecentGovernanceEvents(req, res);
+    return;
+  }
+
+  const governanceEventsMatch = path.match(/^\/polls\/([^/]+)\/governance-events$/);
+  if (governanceEventsMatch && method === 'GET') {
+    const pollId = governanceEventsMatch[1]!;
+    if (!POLL_ID_PATTERN.test(pollId)) {
+      sendJson(res, 400, { error: 'INVALID_POLL_ID', message: 'Invalid poll id' });
+      return;
+    }
+    if (!publicGovernanceEventRoutes) {
+      sendJson(res, 200, { events: [] });
+      return;
+    }
+    await publicGovernanceEventRoutes.handleGetPollGovernanceEvents(req, res, pollId);
+    return;
+  }
+
   if (method === 'GET' && path === '/frontend/create-poll-page.js') {
     await sendPublicFile(
       res,
@@ -809,6 +841,20 @@ async function routeRequest(
 
   if (method === 'GET' && path === '/faq') {
     await sendPublicFile(res, 'faq.html', 'text/html; charset=utf-8');
+    return;
+  }
+
+  if (method === 'GET' && path === '/governance') {
+    await sendPublicFile(res, 'governance.html', 'text/html; charset=utf-8');
+    return;
+  }
+
+  if (method === 'GET' && path === '/frontend/governance-page.js') {
+    await sendPublicFile(
+      res,
+      'frontend/governance-page.js',
+      'text/javascript; charset=utf-8',
+    );
     return;
   }
 

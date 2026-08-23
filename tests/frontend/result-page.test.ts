@@ -392,6 +392,66 @@ describe('public result page', () => {
     );
   });
 
+  it('loads coded governance events from the poll-scoped public endpoint', async () => {
+    const { loadPublicGovernanceEvents } = await loadResultPageModule();
+    const eventList = {
+      events: [
+        {
+          event_id: 'event-1',
+          poll_id: displaySafeResult.poll_id,
+          rule_code: 'admin_typo_correction',
+          action_code: 'applied',
+          is_emergency: false,
+          occurred_at: '2026-06-15T10:00:00.000Z',
+        },
+      ],
+    };
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => eventList,
+    }));
+
+    await expect(
+      loadPublicGovernanceEvents({ pollId: displaySafeResult.poll_id, fetchImpl }),
+    ).resolves.toEqual(eventList);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      `/polls/${displaySafeResult.poll_id}/governance-events`,
+      {
+        method: 'GET',
+        credentials: 'omit',
+        cache: 'no-store',
+      },
+    );
+  });
+
+  it('renders coded governance events without option or reporter fields', async () => {
+    const { renderPublicGovernanceEvents } = await loadResultPageModule();
+    const root = createRoot();
+
+    renderPublicGovernanceEvents(root, {
+      events: [
+        {
+          event_id: 'event-1',
+          poll_id: displaySafeResult.poll_id,
+          rule_code: 'admin_typo_correction',
+          action_code: 'applied',
+          is_emergency: false,
+          occurred_at: '2026-06-15T10:00:00.000Z',
+          reporter_id: 'should-not-render',
+          option_id: 'should-not-render',
+        },
+      ],
+    });
+
+    expect(root.hidden).toBe(false);
+    expect(collectText(root)).toEqual([
+      '管理員錯字更正',
+      '已套用',
+      '2026-06-15T10:00:00.000Z',
+    ]);
+    expect(collectText(root).join(' ')).not.toMatch(/reporter|option_id|should-not-render/);
+  });
+
   it('maps poll-not-found result failures to a friendly message', async () => {
     const { loadResultDisplay } = await loadResultPageModule();
     const fetchImpl = vi.fn(async () => ({

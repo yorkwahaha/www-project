@@ -16,6 +16,10 @@ import type {
 } from './suspended-correction-repository.js';
 import type { InMemoryCorrectionRepository } from './in-memory-correction-repository.js';
 import { isPollEligibleForSuspendedCorrectionApply } from './poll-correction-eligibility.js';
+import {
+  GOVERNANCE_ACTION_APPLIED,
+  GOVERNANCE_RULE_ADMIN_TYPO_CORRECTION,
+} from '../governance/types.js';
 import { buildSuspendedCorrectionPublicNotice } from './public-notice-content.js';
 import { restorePollToSuspendedIfCorrectionPendingInMemory } from './suspended-correction-poll-recovery.js';
 import type {
@@ -119,6 +123,14 @@ async function applySuspendedInMemory(
     created_at: params.appliedAt,
   };
   base.publicNotices.push(notice);
+  base.governanceEvents.push({
+    id: crypto.randomUUID(),
+    poll_id: request.poll_id,
+    rule_code: GOVERNANCE_RULE_ADMIN_TYPO_CORRECTION,
+    action_code: GOVERNANCE_ACTION_APPLIED,
+    is_emergency: false,
+    occurred_at: params.appliedAt,
+  });
 
   const log: PollCorrectionLogRow = {
     id: crypto.randomUUID(),

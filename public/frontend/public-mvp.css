@@ -596,6 +596,33 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+#public-governance-events,
+.governance-event-list {
+  margin: 0.75rem 0 1rem;
+}
+
+.governance-event {
+  margin: 0.75rem 0;
+  padding: 0.875rem 1rem;
+  border-left: 0.25rem solid var(--mvp-notice-border);
+  border-radius: 0 var(--mvp-radius) var(--mvp-radius) 0;
+  background: var(--mvp-notice-bg);
+  overflow-wrap: anywhere;
+}
+
+.governance-event-rule,
+.governance-event-action {
+  margin: 0.15rem 0;
+}
+
+.governance-event-poll,
+.governance-event-occurred-at,
+.governance-event-emergency {
+  color: #625b4b;
+  font-size: 0.875rem;
+  margin: 0.15rem 0;
+}
+
 #bottom-nav,
 .mvp-result-footer {
   margin-top: 1.5rem;

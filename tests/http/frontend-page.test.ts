@@ -452,6 +452,14 @@ describe('frontend static routes', () => {
       expect(trustBody).not.toContain('mvp-trust-level-stack');
       expect(trustBody).toContain('href="/faq"');
       expect(trustBody).not.toMatch(/option_id|shard_id|vote_token/i);
+
+      const governance = await fetch(`${baseUrl}/governance`);
+      const governanceBody = await governance.text();
+      expect(governance.status).toBe(200);
+      expect(governanceBody).toContain('mvp-info-page');
+      expect(governanceBody).toContain('公開治理日誌');
+      expect(governanceBody).toContain('不公開檢舉人');
+      expect(governanceBody).not.toMatch(/option_id|shard_id|vote_token/i);
     });
   });
 });

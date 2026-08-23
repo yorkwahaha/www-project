@@ -7,6 +7,13 @@ import { renderPublicUnavailableStatusBlock } from './public-unavailable-state.j
 import { syncResultsDetailStatusMeta } from './public-results-detail-layout.js';
 import { syncResultsPageShareLinks } from './public-share-link-layout.js';
 import {
+  labelGovernanceActionCode,
+  labelGovernanceRuleCode,
+  loadPublicGovernanceEvents,
+} from './governance-page.js';
+
+export { loadPublicGovernanceEvents };
+import {
   isPublicMvpPagePollId,
   buildPublicVotePath,
   markRegionBusy,
@@ -44,6 +51,7 @@ import {
   renderPublicErrorPanel,
   renderPublicNav,
   resolvePublicErrorUserMessage,
+  isPublicDemoChromeAllowed,
 } from './public-mvp-ui.js';
 import { mountQualityFeedbackBadgeNearTitle } from './quality-feedback-badge.js';
 import { mountSiteChrome } from './public-mvp-layout.js';
@@ -220,6 +228,38 @@ export async function loadPublicNotices({ pollId, fetchImpl = globalThis.fetch }
     throw new Error('Unable to load public notices');
   }
   return response.json();
+}
+
+export function renderPublicGovernanceEvents(root, eventList) {
+  root.replaceChildren();
+  const events = Array.isArray(eventList?.events) ? eventList.events : [];
+  root.hidden = events.length === 0;
+  for (const event of events) {
+    const eventElement = root.ownerDocument.createElement('article');
+    eventElement.className = 'governance-event';
+    appendText(
+      eventElement,
+      'p',
+      labelGovernanceRuleCode(event.rule_code),
+      'governance-event-rule',
+    );
+    appendText(
+      eventElement,
+      'p',
+      labelGovernanceActionCode(event.action_code),
+      'governance-event-action',
+    );
+    appendText(
+      eventElement,
+      'p',
+      String(event.occurred_at ?? ''),
+      'governance-event-occurred-at',
+    );
+    if (event.is_emergency) {
+      appendText(eventElement, 'p', '緊急權', 'governance-event-emergency');
+    }
+    root.append(eventElement);
+  }
 }
 
 export function getPublicLifecycleState(result) {
@@ -773,6 +813,9 @@ export async function bootstrapResultPage({
   const root = documentObject.getElementById('result-display');
   const introRoot = documentObject.getElementById('results-intro');
   const publicNoticesRoot = documentObject.getElementById('public-notices');
+  const publicGovernanceEventsRoot = documentObject.getElementById(
+    'public-governance-events',
+  );
   const pageTitle = documentObject.getElementById('page-title');
   const errorPanel = documentObject.getElementById('error-panel');
   const bottomNav = documentObject.getElementById('bottom-nav');
@@ -784,7 +827,12 @@ export async function bootstrapResultPage({
 
   mountSiteChrome(documentObject);
 
-  const uiMockState = parseUiMockState(windowObject.location.search);
+  const demoChromeAllowed = isPublicDemoChromeAllowed(
+    windowObject.location?.hostname,
+  );
+  const uiMockState = demoChromeAllowed
+    ? parseUiMockState(windowObject.location.search)
+    : null;
   mountUiMockPreviewChrome(documentObject, uiMockState);
 
   const showRouteError = (heading, body) => {
@@ -889,6 +937,19 @@ export async function bootstrapResultPage({
         renderPublicNotices(publicNoticesRoot, notices);
       } catch {
         renderPublicNotices(publicNoticesRoot, { notices: [] });
+      }
+    }
+  }
+
+  if (publicGovernanceEventsRoot) {
+    if (demoOnly) {
+      renderPublicGovernanceEvents(publicGovernanceEventsRoot, { events: [] });
+    } else {
+      try {
+        const events = await loadPublicGovernanceEvents({ pollId, fetchImpl });
+        renderPublicGovernanceEvents(publicGovernanceEventsRoot, events);
+      } catch {
+        renderPublicGovernanceEvents(publicGovernanceEventsRoot, { events: [] });
       }
     }
   }

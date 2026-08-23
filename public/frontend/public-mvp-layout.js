@@ -334,6 +334,7 @@ export function enhanceDemoNavSwitch(documentObject) {
 const FOOTER_LINKS = [
   { href: '/faq', label: '常見問題' },
   { href: '/trust-levels', label: '權限與信任等級' },
+  { href: '/governance', label: '治理日誌' },
 ];
 
 /**

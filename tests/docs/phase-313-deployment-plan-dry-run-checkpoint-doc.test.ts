@@ -64,7 +64,7 @@ describe('Phase 313 deployment plan dry run checkpoint doc', () => {
       'birth_year_month',
       'residential_region',
       'Post-deployment monitoring expectations',
-      '13 migration',
+      '16 migration',
     ]) {
       expect(source, `Phase 313 doc should mention ${token}`).toContain(token);
     }

@@ -16,6 +16,8 @@ import { getHealthStatus, type HealthStatus } from './milestone.js';
 import { createPgPollRepository } from './polls/repository.js';
 import { createPollService } from './polls/service.js';
 import type { PollService } from './polls/service.js';
+import { createPgPublicGovernanceEventRepository } from './governance/repository.js';
+import { createPublicGovernanceEventService } from './governance/service.js';
 import { createPgPublicNoticeRepository } from './public-notices/repository.js';
 import { createPublicNoticeService } from './public-notices/service.js';
 import { createLoginSessionConfigFromEnv } from './http/login-session-routes.js';
@@ -40,6 +42,9 @@ export function createApp(): WwwApp {
       const publicNoticeService = createPublicNoticeService(
         createPgPublicNoticeRepository(pool),
       );
+      const publicGovernanceEventService = createPublicGovernanceEventService(
+        createPgPublicGovernanceEventRepository(pool),
+      );
       const creatorSessionConfig = createCreatorSessionConfigFromEnv();
       const server = createHttpServer({
         pollService,
@@ -49,6 +54,7 @@ export function createApp(): WwwApp {
         adminCorrection: createAdminCorrectionServices(pool),
         adminAuth: createAdminAuthFromEnv(),
         publicNoticeService,
+        publicGovernanceEventService,
         loginSession: trustedCredentialVerifier
           ? {
               repository: userSessionRepository,

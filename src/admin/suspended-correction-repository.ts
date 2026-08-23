@@ -12,6 +12,11 @@ import {
 import { assertApplyTargetShape, applyTargetTextUpdate } from './correction-apply-target.js';
 import type { CorrectionRepository } from './correction-repository.js';
 import { isPollEligibleForSuspendedCorrectionApply } from './poll-correction-eligibility.js';
+import { insertPublicGovernanceEvent } from '../governance/repository.js';
+import {
+  GOVERNANCE_ACTION_APPLIED,
+  GOVERNANCE_RULE_ADMIN_TYPO_CORRECTION,
+} from '../governance/types.js';
 import { buildSuspendedCorrectionPublicNotice } from './public-notice-content.js';
 import { restorePollToSuspendedIfCorrectionPending } from './suspended-correction-poll-recovery.js';
 import type {
@@ -264,6 +269,13 @@ async function applySuspendedCorrectionOnClient(
     ],
   );
   const noticeId = notice.rows[0]!.id;
+  await insertPublicGovernanceEvent(client, {
+    poll_id: request.poll_id,
+    rule_code: GOVERNANCE_RULE_ADMIN_TYPO_CORRECTION,
+    action_code: GOVERNANCE_ACTION_APPLIED,
+    is_emergency: false,
+    occurred_at: params.appliedAt,
+  });
 
   const log = await client.query<{ id: string }>(
     `INSERT INTO poll_correction_logs (

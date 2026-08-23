@@ -67,8 +67,8 @@ describe('Phase 316-B Node staging cutover planning checkpoint (static guards)',
       'utf8',
     );
 
-    expect(sqlFiles.length).toBe(13);
-    expect(doc).toContain('13');
+    expect(sqlFiles.length).toBe(16);
+    expect(doc).toContain('**16**');
     expect(doc).toContain('Raw Option Linkage Ban');
     expect(doc).toContain('result visibility');
     expect(doc).toContain('Official Vote transaction order');

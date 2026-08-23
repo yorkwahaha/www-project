@@ -21,6 +21,7 @@ const BUSINESS_TABLES = [
   'admin_decision_logs',
   'poll_correction_logs',
   'poll_correction_requests',
+  'public_governance_events',
   'public_notices',
   'admin_users',
   'poll_option_vote_counters',

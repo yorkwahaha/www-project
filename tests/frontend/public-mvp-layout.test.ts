@@ -94,6 +94,38 @@ describe('public mvp layout demo nav', () => {
     expect(resolveDemoNavMode(null, '')).toBe('guest');
   });
 
+  it('ignores demo nav query and logged-in-mock data-nav on public hostnames', async () => {
+    const { resolveDemoNavMode, renderSiteHeader } = await loadLayoutModule();
+    const header = { dataset: { nav: 'logged-in-mock' } };
+
+    expect(resolveDemoNavMode(header, '?nav=logged-in-mock', 'example.com')).toBe(
+      'guest',
+    );
+    expect(resolveDemoNavMode(header, '?nav=guest', 'www.poll.example')).toBe(
+      'guest',
+    );
+
+    const { createElement } = createMinimalDocument();
+    const mount = createElement('header');
+    mount.dataset.nav = 'logged-in-mock';
+    renderSiteHeader(mount, {
+      search: '?nav=logged-in-mock',
+      hostname: 'example.com',
+    });
+    expect(mount.dataset.nav).toBe('guest');
+  });
+
+  it('keeps demo nav query on localhost', async () => {
+    const { resolveDemoNavMode } = await loadLayoutModule();
+    const header = { dataset: { nav: 'guest' } };
+    expect(resolveDemoNavMode(header, '?nav=logged-in-mock', 'localhost')).toBe(
+      'logged-in-mock',
+    );
+    expect(resolveDemoNavMode(header, '?nav=logged-in-mock', '127.0.0.1')).toBe(
+      'logged-in-mock',
+    );
+  });
+
   it('allows pages to opt out of shared login-state reads', async () => {
     const { shouldReadLoginState } = await loadLayoutModule();
 

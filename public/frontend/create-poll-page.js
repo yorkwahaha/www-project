@@ -47,6 +47,7 @@ import {
   PUBLIC_FORM_POLL_TITLE_PLACEHOLDER,
   renderPollSharePanel,
   resolvePublicErrorUserMessage,
+  isPublicDemoChromeAllowed,
   setBusySubmitButton,
 } from './public-mvp-ui.js';
 import {
@@ -391,7 +392,9 @@ export function bootstrapCreatePollPage({
 
   const search = globalThis.location?.search ?? '';
   const useLiveApi = parseLiveApiMode(search);
-  const uiMockState = parseUiMockState(search);
+  const uiMockState = isPublicDemoChromeAllowed(globalThis.location?.hostname)
+    ? parseUiMockState(search)
+    : null;
   mountUiMockPreviewChrome(documentObject, uiMockState);
   submitButton.textContent = useLiveApi ? SUBMIT_IDLE_LABEL_LIVE : SUBMIT_IDLE_LABEL;
 

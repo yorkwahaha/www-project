@@ -4,6 +4,7 @@
  */
 
 import { AUTH_STATE_COPY } from './auth-state-copy.js';
+import { isPublicDemoChromeAllowed } from './public-mvp-ui.js';
 import { mountLoginStateRead } from './login-state-ui.js';
 import { mountProfileCompletionPrompt } from './profile-completion-prompt.js';
 
@@ -102,7 +103,10 @@ export function parseDemoNavMode(search = '') {
  * @param {HTMLElement | null | undefined} headerEl
  * @param {string} [search]
  */
-export function resolveDemoNavMode(headerEl, search = '') {
+export function resolveDemoNavMode(headerEl, search = '', hostname) {
+  if (!isPublicDemoChromeAllowed(hostname)) {
+    return 'guest';
+  }
   const fromUrl = parseDemoNavMode(search);
   if (fromUrl) {
     return fromUrl;
@@ -151,10 +155,12 @@ export function createAuthStateChip(doc, navMode) {
  */
 export function renderSiteHeader(mount, options = {}) {
   const doc = mount.ownerDocument;
-  const navMode =
-    options.nav && VALID_DEMO_NAV_MODES.includes(options.nav)
+  const hostname = options.hostname;
+  const navMode = !isPublicDemoChromeAllowed(hostname)
+    ? 'guest'
+    : options.nav && VALID_DEMO_NAV_MODES.includes(options.nav)
       ? options.nav
-      : resolveDemoNavMode(mount, options.search ?? '');
+      : resolveDemoNavMode(mount, options.search ?? '', hostname);
   mount.dataset.nav = navMode;
   const active = options.active ?? mount.dataset.active ?? '';
 
@@ -300,6 +306,13 @@ export function enhanceDemoNavSwitch(documentObject) {
   if (!block) {
     return null;
   }
+  const hostname = documentObject.defaultView?.location?.hostname;
+  if (!isPublicDemoChromeAllowed(hostname)) {
+    block.hidden = true;
+    block.replaceChildren();
+    return block;
+  }
+  block.hidden = false;
   block.setAttribute('role', 'note');
   block.replaceChildren();
 
@@ -391,18 +404,31 @@ function mountSiteFooter(documentObject) {
   renderSiteFooter(footer);
 }
 
+function hidePublicPreviewLinkLists(documentObject, demoChromeAllowed) {
+  if (demoChromeAllowed || typeof documentObject?.querySelectorAll !== 'function') {
+    return;
+  }
+  for (const list of documentObject.querySelectorAll('.mvp-preview-links')) {
+    list.hidden = true;
+  }
+}
+
 export function mountSiteChrome(documentObject, options = {}) {
   const search =
     typeof documentObject.defaultView?.location?.search === 'string'
       ? documentObject.defaultView.location.search
       : '';
+  const hostname = documentObject.defaultView?.location?.hostname;
+  const demoChromeAllowed = isPublicDemoChromeAllowed(hostname);
   const header = documentObject.getElementById('site-header');
   if (header) {
     renderSiteHeader(header, {
-      search,
+      search: demoChromeAllowed ? search : '',
+      hostname,
+      nav: demoChromeAllowed ? undefined : 'guest',
       active: header.dataset.active,
     });
-    if (parseDemoNavMode(search)) {
+    if (demoChromeAllowed && parseDemoNavMode(search)) {
       header.setAttribute('data-nav-demo', 'true');
     } else {
       header.removeAttribute('data-nav-demo');
@@ -424,8 +450,10 @@ export function mountSiteChrome(documentObject, options = {}) {
     }
   }
   const navMode = header
-    ? resolveDemoNavMode(header, search)
-    : parseDemoNavMode(search) ?? 'guest';
+    ? resolveDemoNavMode(header, demoChromeAllowed ? search : '', hostname)
+    : demoChromeAllowed
+      ? parseDemoNavMode(search) ?? 'guest'
+      : 'guest';
   const main = documentObject.getElementById('main-content');
   if (
     main &&
@@ -435,6 +463,7 @@ export function mountSiteChrome(documentObject, options = {}) {
     renderAuthStateBanner(main, navMode);
   }
   enhanceDemoNavSwitch(documentObject);
+  hidePublicPreviewLinkLists(documentObject, demoChromeAllowed);
   mountSiteFooter(documentObject);
 }
 

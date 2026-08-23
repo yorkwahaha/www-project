@@ -744,6 +744,7 @@ export const PUBLIC_PAGE_LEAD_PARAGRAPHS = [
   PAGE_COPY.PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD,
   PAGE_COPY.PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD,
   PAGE_COPY.PUBLIC_VOTE_PAGE_REMINDER_LEAD,
+  PAGE_COPY.PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD,
 ];
 
 /** Alias for {@link PUBLIC_PAGE_LEAD_PARAGRAPHS}. */
@@ -752,6 +753,7 @@ export const PUBLIC_PAGE_LEADS = PUBLIC_PAGE_LEAD_PARAGRAPHS;
 /** Allowlist of safe user-visible vote / results onboarding navigation copy. */
 export const PUBLIC_VOTE_RESULTS_ONBOARDING_MESSAGES = [
   PAGE_COPY.PUBLIC_VOTE_PAGE_REMINDER_LEAD,
+  PAGE_COPY.PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD,
   PAGE_COPY.PUBLIC_VOTE_POLICY_LOGIN_TEXT,
   PAGE_COPY.PUBLIC_VOTE_POLICY_COLLECTING_HIDDEN_TEXT,
   PAGE_COPY.PUBLIC_VOTE_POLICY_FOLLOW_RESULTS_TEXT,
@@ -1475,6 +1477,17 @@ export const LOCAL_DEMO_VOTER_B_USER_ID = '55555555-5555-5555-8555-555555555555'
 
 export function isLocalDemoHostname(hostname) {
   return hostname === '127.0.0.1' || hostname === 'localhost';
+}
+
+/**
+ * Demo nav (`?nav=`) and `?ui_state=` preview chrome are local-only.
+ * Missing hostname keeps unit tests working; real browsers always have one.
+ */
+export function isPublicDemoChromeAllowed(hostname = globalThis.location?.hostname) {
+  if (hostname == null || hostname === '') {
+    return true;
+  }
+  return isLocalDemoHostname(hostname);
 }
 
 /**

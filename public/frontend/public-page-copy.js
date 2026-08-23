@@ -124,6 +124,9 @@ export const PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD =
 export const PUBLIC_VOTE_PAGE_REMINDER_LEAD =
   '示範問卷（如 /vote/demo）僅展示流程，不儲存票數。正式問卷可閱讀內容、選擇一個選項並送出；正式投票可能需要登入，送出當下由系統判定是否可計票。';
 
+export const PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD =
+  '可閱讀內容、選擇一個選項並送出。正式投票需要登入並完成必要個人資料；送出當下由系統判定是否可計票。';
+
 export const PUBLIC_EXPLORE_PAGE_LEAD_HINT = PUBLIC_EXPLORE_PAGE_LEAD;
 
 export const PUBLIC_EXPLORE_FEED_LIST_HINT = '顯示公開問卷列表';

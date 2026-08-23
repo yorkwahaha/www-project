@@ -35,6 +35,7 @@ import {
   PUBLIC_VOTE_FOLLOW_RESULTS_PANEL_BODY,
   PUBLIC_VOTE_FOLLOW_RESULTS_PANEL_HEADING,
   PUBLIC_VOTE_PAGE_REMINDER_LEAD,
+  PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD,
   PUBLIC_VOTE_PAGE_BRAND_LABEL,
   PUBLIC_VOTE_POLICY_COLLECTING_HIDDEN_TEXT,
   PUBLIC_VOTE_POLICY_FAQ_LINK_LABEL,
@@ -51,6 +52,7 @@ import {
   renderPublicNav,
   resolvePublicErrorUserMessage,
   resolvePublicMvpUserId,
+  isPublicDemoChromeAllowed,
   setBusySubmitButton,
   VOTE_PAGE_LOAD_FAILURE,
   VOTE_SUBMIT_TRANSPORT_FAILURE,
@@ -418,20 +420,23 @@ export function syncVoteOnboardingNavigationHints(documentObject, { pollId } = {
 
 export function syncVotePageOnboardingCopy(documentObject, { pollId } = {}) {
   syncVotePageSectionHeadings(documentObject);
-  syncVotePageLeadParagraphs(documentObject);
+  syncVotePageLeadParagraphs(documentObject, { pollId });
   syncVoteFormFieldCopy(documentObject);
   syncVotePagePolicyPanelCopy(documentObject);
   syncVotePageSidePanelCopy(documentObject);
   syncVoteOnboardingNavigationHints(documentObject, { pollId });
 }
 
-export function syncVotePageLeadParagraphs(documentObject) {
+export function syncVotePageLeadParagraphs(documentObject, { pollId } = {}) {
   if (typeof documentObject.getElementById !== 'function') {
     return;
   }
   const reminderLead = documentObject.getElementById('vote-page-reminder-lead');
   if (reminderLead) {
-    reminderLead.textContent = PUBLIC_VOTE_PAGE_REMINDER_LEAD;
+    reminderLead.textContent =
+      pollId && !isDemoPollRouteId(pollId)
+        ? PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD
+        : PUBLIC_VOTE_PAGE_REMINDER_LEAD;
   }
 }
 
@@ -466,7 +471,12 @@ export async function bootstrapVotePage({
 
   mountSiteChrome(documentObject, { fetchImpl });
 
-  const uiMockState = parseUiMockState(windowObject.location.search);
+  const demoChromeAllowed = isPublicDemoChromeAllowed(
+    windowObject.location?.hostname,
+  );
+  const uiMockState = demoChromeAllowed
+    ? parseUiMockState(windowObject.location.search)
+    : null;
   mountUiMockPreviewChrome(documentObject, uiMockState);
 
   const showRouteError = (heading, body) => {

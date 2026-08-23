@@ -13,6 +13,7 @@ describe('scrubLogPayload', () => {
       user_id: 'user-42',
       poll_id: 'poll-9',
       option_id: 'opt-secret',
+      reason_text: 'free text must not be logged',
       success: false,
       latency_ms: 12,
     };
@@ -20,6 +21,7 @@ describe('scrubLogPayload', () => {
     const output = scrubLogPayload(input) as Record<string, unknown>;
 
     expect(output).not.toHaveProperty('option_id');
+    expect(output).not.toHaveProperty('reason_text');
     expect(payloadContainsForbiddenKey(output)).toBe(false);
     expect(serializedPayloadIsScrubClean(output)).toBe(true);
 

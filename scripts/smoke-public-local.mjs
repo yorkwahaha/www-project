@@ -21,6 +21,7 @@ const smokeAuthUserId = '99999999-9999-4999-8999-999999999999';
 const smokeAuthToken = 'FAKE-LOCAL-REGISTRATION-LOGIN-SMOKE-ONLY';
 
 const BUSINESS_TABLES = [
+  'poll_reports',
   'admin_decision_logs',
   'poll_correction_logs',
   'poll_correction_requests',

@@ -82,6 +82,60 @@ export function recordOfficialVoteDiagnostic(
   return payload;
 }
 
+export type PollReportDiagnosticInput = {
+  pollId: string;
+  userId: string;
+  reasonCode?: string;
+  phase: 'request_received' | 'success' | 'error';
+  error?: { code: string; message: string };
+};
+
+/** Build and emit a poll-report diagnostic. Never include reason_text. */
+export function recordPollReportDiagnostic(
+  input: PollReportDiagnosticInput,
+): unknown {
+  const payload = scrubLogPayload(
+    {
+      route: 'POST /polls/:id/reports',
+      poll_id: input.pollId,
+      user_id: input.userId,
+      phase: input.phase,
+      ...(input.reasonCode === undefined ? {} : { reason_code: input.reasonCode }),
+      ...(input.error === undefined ? {} : { error: input.error }),
+    },
+    { strict: true },
+  );
+
+  emitSafeDiagnostic(payload);
+  return payload;
+}
+
+export type QualityFeedbackDiagnosticInput = {
+  pollId: string;
+  userId: string;
+  phase: 'request_received' | 'success' | 'error';
+  error?: { code: string; message: string };
+};
+
+/** Quality-feedback diagnostic. Never include feedback_tag. */
+export function recordQualityFeedbackDiagnostic(
+  input: QualityFeedbackDiagnosticInput,
+): unknown {
+  const payload = scrubLogPayload(
+    {
+      route: 'POST /polls/:id/quality-feedback',
+      poll_id: input.pollId,
+      user_id: input.userId,
+      phase: input.phase,
+      ...(input.error === undefined ? {} : { error: input.error }),
+    },
+    { strict: true },
+  );
+
+  emitSafeDiagnostic(payload);
+  return payload;
+}
+
 /** Test-only: read emitted diagnostics. */
 export function getDiagnosticRecordsForTests(): readonly unknown[] {
   return diagnosticSink;

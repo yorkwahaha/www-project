@@ -8,6 +8,7 @@ import {
   handlePostOfficialVoteByIndex as dispatchOfficialVoteByIndex,
 } from './official-vote-routes.js';
 import { handlePostQualityFeedback as dispatchQualityFeedback } from './quality-feedback-routes.js';
+import { handlePostPollReport as dispatchPollReport } from './poll-report-routes.js';
 import { handlePostReferenceAnswer as dispatchReferenceAnswer } from './reference-answer-routes.js';
 import { sendJson } from './json.js';
 
@@ -166,6 +167,20 @@ export function createPollRouteHandlers(
       pollId: string,
     ): Promise<void> {
       return dispatchQualityFeedback(req, res, pollId, pollService);
+    },
+
+    handlePostPollReport(
+      req: IncomingMessage,
+      res: ServerResponse,
+      pollId: string,
+    ): Promise<void> {
+      return dispatchPollReport(
+        req,
+        res,
+        pollId,
+        pollService,
+        requirePublicVoteUserAuth,
+      );
     },
   };
 }

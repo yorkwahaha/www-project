@@ -169,7 +169,7 @@ function getHttpRateLimitBucket(
   if (
     method === 'POST' &&
     (path === '/polls' ||
-      /^\/polls\/[^/]+\/(?:reference-answer|cancel|close|unpublish|vote|vote-by-index|quality-feedback)$/.test(
+      /^\/polls\/[^/]+\/(?:reference-answer|cancel|close|unpublish|vote|vote-by-index|quality-feedback|reports)$/.test(
         path,
       ))
   ) {
@@ -672,6 +672,17 @@ async function routeRequest(
     return;
   }
 
+  const pollReportMatch = path.match(/^\/polls\/([^/]+)\/reports$/);
+  if (pollReportMatch && method === 'POST') {
+    const pollId = pollReportMatch[1]!;
+    if (!POLL_ID_PATTERN.test(pollId)) {
+      sendJson(res, 400, { error: 'INVALID_POLL_ID', message: 'Invalid poll id' });
+      return;
+    }
+    await pollRoutes.handlePostPollReport(req, res, pollId);
+    return;
+  }
+
   const resultMatch = path.match(/^\/polls\/([^/]+)\/results$/);
   if (resultMatch && method === 'GET') {
     const pollId = resultMatch[1]!;
@@ -734,6 +745,15 @@ async function routeRequest(
     await sendPublicFile(
       res,
       'frontend/post-vote-quality-feedback.js',
+      'text/javascript; charset=utf-8',
+    );
+    return;
+  }
+
+  if (method === 'GET' && path === '/frontend/poll-report.js') {
+    await sendPublicFile(
+      res,
+      'frontend/poll-report.js',
       'text/javascript; charset=utf-8',
     );
     return;

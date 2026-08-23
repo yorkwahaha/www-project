@@ -17,6 +17,7 @@ export const SCRUB_FIELD_KEYS = [
   'raw_body',
   'raw_request_body',
   'raw_payload',
+  'reason_text',
 ] as const;
 
 const SCRUB_KEY_SET = new Set<string>(SCRUB_FIELD_KEYS);

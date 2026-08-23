@@ -63,6 +63,7 @@ import { mountOfficialVotePreVoteHint } from './official-vote-pre-vote-hints.js'
 import { syncVoteDetailStatusMeta } from './public-vote-detail-layout.js';
 import { syncVotePageShareLinks } from './public-share-link-layout.js';
 import { mountPostVoteQualityFeedback } from './post-vote-quality-feedback.js';
+import { mountPollReport } from './poll-report.js';
 import {
   applyVotePageUiMockState,
   mountUiMockPreviewChrome,
@@ -196,7 +197,7 @@ export function renderPollOptions(root, options, onSelect) {
 export function renderVoteSuccess(
   root,
   pollId,
-  { demoOnly = false, fetchImpl = globalThis.fetch } = {},
+  { demoOnly = false, fetchImpl = globalThis.fetch, userId = '' } = {},
 ) {
   root.replaceChildren();
   root.hidden = false;
@@ -219,7 +220,7 @@ export function renderVoteSuccess(
   if (demoOnly) {
     renderVoteQualityFeedbackPreview(root);
   } else {
-    mountPostVoteQualityFeedback(root, { pollId, fetchImpl });
+    mountPostVoteQualityFeedback(root, { pollId, fetchImpl, userId });
   }
   renderVoteSuccessPolicyExtras(root);
 
@@ -589,6 +590,16 @@ export async function bootstrapVotePage({
       title,
     });
     markRegionBusy(form, false);
+    const reportRoot = documentObject.getElementById('poll-report-root');
+    if (reportRoot && !demoOnly) {
+      reportRoot.hidden = false;
+      mountPollReport(reportRoot, {
+        pollId,
+        userId: voterUserId,
+        fetchImpl,
+        hostname: windowObject.location?.hostname,
+      });
+    }
   } catch (error) {
     const body = resolvePublicErrorUserMessage(
       error,
@@ -634,7 +645,7 @@ export async function bootstrapVotePage({
         demoOnly ? VOTE_DEMO_SUCCESS_STATUS_MESSAGE : VOTE_SUCCESS_STATUS_MESSAGE,
       );
       form.hidden = true;
-      renderVoteSuccess(success, pollId, { demoOnly, fetchImpl });
+      renderVoteSuccess(success, pollId, { demoOnly, fetchImpl, userId: voterUserId });
       focusFirstFocusable(success);
     } catch (error) {
       const failureMessage = resolvePublicErrorUserMessage(

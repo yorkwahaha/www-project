@@ -150,6 +150,28 @@ describe('public voting page', () => {
     });
   });
 
+  it('does not send X-User-Id from a public hostname', async () => {
+    const { submitVoteByIndex } = await loadVotePageModule();
+    const fetchImpl = vi.fn(async () => ({ ok: true }));
+
+    await submitVoteByIndex({
+      pollId: 'public-poll-id',
+      optionIndex: 1,
+      userId: 'runtime-user-id',
+      fetchImpl,
+      hostname: 'example.com',
+    });
+
+    expect(fetchImpl).toHaveBeenCalledWith('/polls/public-poll-id/vote-by-index', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ option_index: 1 }),
+      credentials: 'same-origin',
+    });
+  });
+
   it('shows safe failures without exposing backend payloads', async () => {
     const { submitVoteByIndex } = await loadVotePageModule();
     const fetchImpl = vi.fn(async () => ({

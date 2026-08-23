@@ -124,9 +124,20 @@ export async function submitVoteByIndex({
   optionIndex,
   userId,
   fetchImpl = globalThis.fetch,
+  hostname = globalThis.location?.hostname,
 }) {
   if (!Number.isInteger(optionIndex) || optionIndex < 0) {
     throw new Error(MISSING_SELECTION_MESSAGE);
+  }
+  const headers = {
+    'Content-Type': 'application/json',
+  };
+  if (
+    typeof userId === 'string' &&
+    userId.trim() !== '' &&
+    isPublicDemoChromeAllowed(hostname)
+  ) {
+    headers['X-User-Id'] = userId;
   }
   let response;
   try {
@@ -134,10 +145,7 @@ export async function submitVoteByIndex({
       `/polls/${encodeURIComponent(pollId)}/vote-by-index`,
       {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-User-Id': userId,
-        },
+        headers,
         body: JSON.stringify({ option_index: optionIndex }),
         credentials: 'same-origin',
       },
@@ -247,6 +255,7 @@ export function createVotePageController({
         optionIndex: selectedOptionIndex,
         userId,
         fetchImpl,
+        hostname: windowObject.location?.hostname,
       });
     } finally {
       clearRuntimeMemory();
@@ -523,9 +532,10 @@ export async function bootstrapVotePage({
   markRegionBusy(form, true);
   announceToStatusRegion(message, '');
 
+  const voterUserId = demoChromeAllowed ? resolvePublicMvpUserId(uuidFactory) : '';
   const controller = createVotePageController({
     pollId,
-    userId: resolvePublicMvpUserId(uuidFactory),
+    userId: voterUserId,
     fetchImpl,
     windowObject,
     resetSelectionUi: () => {

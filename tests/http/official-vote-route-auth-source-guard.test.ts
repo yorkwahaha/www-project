@@ -37,8 +37,11 @@ describe('Official Vote route auth source guard', () => {
       pollRoutes.indexOf('handlePostReferenceAnswer('),
       pollRoutes.indexOf('handleGetPublicFeed'),
     );
-    expect(referenceAnswerHandler).toContain('requireUserId');
-    expect(referenceAnswerHandler).not.toContain('requirePublicVoteUserAuth');
+    expect(referenceAnswerHandler).toContain("mode === 'production'");
+    expect(referenceAnswerHandler).toContain('NOT_FOUND');
+    expect(referenceAnswerHandler).toContain('requirePublicVoteUserAuth');
+    expect(referenceAnswerHandler).not.toContain('requireUserId');
+    expect(pollRoutes).not.toMatch(/req\.headers\['x-user-id'\]/i);
 
     expect(resolverSource).not.toMatch(/option_id|option_index|option_text/i);
   });

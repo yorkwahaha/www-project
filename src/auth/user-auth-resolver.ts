@@ -18,6 +18,7 @@ export type TrustedCredentialVerifier = (
 ) => Promise<{ user_id: string } | null> | { user_id: string } | null;
 
 export type UserAuthResolver = {
+  readonly mode: UserAuthSource;
   resolveUserAuth(req: IncomingMessage): Promise<AuthenticatedUserContext | null>;
 };
 
@@ -38,6 +39,7 @@ export type UserAuthResolverOptions =
 
 export function createUserAuthResolver(options: UserAuthResolverOptions): UserAuthResolver {
   return {
+    mode: options.mode,
     async resolveUserAuth(req: IncomingMessage): Promise<AuthenticatedUserContext | null> {
       const verified = await resolveTrustedCredential(req, options.trustedCredentialVerifier);
       if (verified !== null) {

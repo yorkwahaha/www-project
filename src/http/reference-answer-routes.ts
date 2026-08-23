@@ -19,13 +19,13 @@ export async function handlePostReferenceAnswer(
   res: ServerResponse,
   pollId: string,
   pollService: PollService,
-  requireUserId: (req: IncomingMessage) => string,
+  requireUserId: (req: IncomingMessage) => string | Promise<string>,
 ): Promise<void> {
   let userId: string | undefined;
   let requestBody: ReferenceAnswerBody | undefined;
 
   try {
-    userId = requireUserId(req);
+    userId = await requireUserId(req);
     requestBody = await readJsonBody<ReferenceAnswerBody>(req);
 
     recordReferenceAnswerDiagnostic({

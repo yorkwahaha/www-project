@@ -80,7 +80,17 @@ export function createPollRouteHandlers(
       res: ServerResponse,
       pollId: string,
     ): Promise<void> {
-      return dispatchReferenceAnswer(req, res, pollId, pollService, requireUserId);
+      if (userAuthResolver.mode === 'production') {
+        sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
+        return Promise.resolve();
+      }
+      return dispatchReferenceAnswer(
+        req,
+        res,
+        pollId,
+        pollService,
+        requirePublicVoteUserAuth,
+      );
     },
 
     async handleGetPublicFeed(
@@ -173,14 +183,6 @@ async function resolvePublicVoteUserAuth(
 
 function sendLegacyCreatorWriteRetired(res: ServerResponse): void {
   sendJson(res, 410, LEGACY_CREATOR_WRITE_RETIRED);
-}
-
-function requireUserId(req: IncomingMessage): string {
-  const userId = req.headers['x-user-id']?.toString().trim();
-  if (!userId) {
-    throw new PollError('AUTH_REQUIRED', 'X-User-Id header is required', 401);
-  }
-  return userId;
 }
 
 function handlePollRouteError(res: ServerResponse, err: unknown): void {

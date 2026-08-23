@@ -166,7 +166,13 @@ export function createPollRouteHandlers(
       res: ServerResponse,
       pollId: string,
     ): Promise<void> {
-      return dispatchQualityFeedback(req, res, pollId, pollService);
+      return dispatchQualityFeedback(
+        req,
+        res,
+        pollId,
+        pollService,
+        requirePublicVoteUserAuth,
+      );
     },
 
     handlePostPollReport(

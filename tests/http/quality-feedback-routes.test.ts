@@ -1,10 +1,17 @@
 import type { Server } from 'node:http';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createUserAuthResolver } from '../../src/auth/user-auth-resolver.js';
 import { createHttpServer } from '../../src/http/server.js';
+import {
+  clearDiagnosticRecordsForTests,
+  getDiagnosticRecordsForTests,
+} from '../../src/logging/safe-diagnostic.js';
 import { createInMemoryPollRepository } from '../../src/polls/in-memory-repository.js';
 import { createPollService } from '../../src/polls/service.js';
 
 const creatorId = '22222222-2222-4222-8222-222222222222';
+const voterA = '33333333-3333-4333-8333-333333333333';
+const voterB = '44444444-4444-4444-8444-444444444444';
 
 async function withServer<T>(
   server: Server,
@@ -47,7 +54,18 @@ async function request(
   };
 }
 
-async function seedQualityFeedbackRoute() {
+async function addOfficialVoter(
+  repository: ReturnType<typeof createInMemoryPollRepository>,
+  service: ReturnType<typeof createPollService>,
+  pollId: string,
+  userId: string,
+) {
+  await repository.ensureUser(userId, 'Voter');
+  repository.setUserTrustLevel(userId, 'official');
+  await service.castOfficialVoteByIndex(pollId, userId, 0);
+}
+
+async function seedQualityFeedbackRoute(options: { voteAs?: string[] } = {}) {
   const repository = createInMemoryPollRepository();
   const service = createPollService(repository);
   const created = await service.createPoll(
@@ -63,6 +81,9 @@ async function seedQualityFeedbackRoute() {
     },
     'Creator',
   );
+  for (const userId of options.voteAs ?? []) {
+    await addOfficialVoter(repository, service, created.poll_id, userId);
+  }
   const server = createHttpServer({ pollService: service });
   return { repository, service, pollId: created.poll_id, server };
 }
@@ -76,32 +97,101 @@ function expectSuccessBodySafe(body: Record<string, unknown>): void {
 }
 
 describe('POST /polls/:pollId/quality-feedback', () => {
-  it('writes valid tag aggregates and returns only ok', async () => {
-    const { repository, pollId, server } = await seedQualityFeedbackRoute();
+  beforeEach(() => {
+    clearDiagnosticRecordsForTests();
+  });
+
+  afterEach(() => {
+    clearDiagnosticRecordsForTests();
+  });
+
+  it('requires an official vote and writes aggregates once per voter', async () => {
+    const { repository, pollId, server } = await seedQualityFeedbackRoute({
+      voteAs: [voterA, voterB],
+    });
 
     await withServer(server, async (baseUrl) => {
-      const first = await request(baseUrl, pollId, { feedback_tag: '表達清楚' });
-      const second = await request(baseUrl, pollId, { feedback_tag: '表達清楚' });
-      const third = await request(baseUrl, pollId, { feedback_tag: '選項公平' });
+      const first = await request(
+        baseUrl,
+        pollId,
+        { feedback_tag: '表達清楚' },
+        { 'X-User-Id': voterA },
+      );
+      const duplicate = await request(
+        baseUrl,
+        pollId,
+        { feedback_tag: '值得思考' },
+        { 'X-User-Id': voterA },
+      );
+      const secondVoter = await request(
+        baseUrl,
+        pollId,
+        { feedback_tag: '表達清楚' },
+        { 'X-User-Id': voterB },
+      );
 
       expect(first.status).toBe(201);
-      expect(second.status).toBe(201);
-      expect(third.status).toBe(201);
+      expect(duplicate.status).toBe(409);
+      expect(duplicate.body.error).toBe('QUALITY_FEEDBACK_DUPLICATE');
+      expect(secondVoter.status).toBe(201);
       expectSuccessBodySafe(first.body);
-      expectSuccessBodySafe(second.body);
-      expectSuccessBodySafe(third.body);
+      expectSuccessBodySafe(secondVoter.body);
     });
 
     expect(repository.qualityFeedbackAggregates.get(`${pollId}:表達清楚`)).toMatchObject({
       aggregate_count: 2,
     });
-    expect(repository.qualityFeedbackAggregates.get(`${pollId}:選項公平`)).toMatchObject({
-      aggregate_count: 1,
+    expect(repository.qualityFeedbackReceipts.size).toBe(2);
+    const diagnostics = JSON.stringify(getDiagnosticRecordsForTests());
+    expect(diagnostics).not.toContain('feedback_tag');
+    expect(diagnostics).not.toContain('表達清楚');
+  });
+
+  it('rejects voters who have not cast an official vote', async () => {
+    const { repository, pollId, server } = await seedQualityFeedbackRoute();
+    await repository.ensureUser(voterA, 'Voter');
+    repository.setUserTrustLevel(voterA, 'official');
+
+    await withServer(server, async (baseUrl) => {
+      const response = await request(
+        baseUrl,
+        pollId,
+        { feedback_tag: '表達清楚' },
+        { 'X-User-Id': voterA },
+      );
+      expect(response.status).toBe(403);
+      expect(response.body.error).toBe('QUALITY_FEEDBACK_NOT_VOTED');
+    });
+
+    expect(repository.qualityFeedbackAggregates.size).toBe(0);
+  });
+
+  it('requires auth in production and in the default test resolver', async () => {
+    const { service, pollId } = await seedQualityFeedbackRoute({ voteAs: [voterA] });
+    const productionServer = createHttpServer({
+      pollService: service,
+      userAuthResolver: createUserAuthResolver({ mode: 'production' }),
+    });
+    const testServer = createHttpServer({ pollService: service });
+
+    await withServer(productionServer, async (baseUrl) => {
+      const unauthenticated = await request(baseUrl, pollId, {
+        feedback_tag: '表達清楚',
+      });
+      expect(unauthenticated.status).toBe(401);
+      expect(unauthenticated.body.error).toBe('AUTH_REQUIRED');
+    });
+
+    await withServer(testServer, async (baseUrl) => {
+      const anonymous = await request(baseUrl, pollId, { feedback_tag: '表達清楚' });
+      expect(anonymous.status).toBe(401);
     });
   });
 
   it('rejects invalid tag bodies without writing aggregates', async () => {
-    const { repository, pollId, server } = await seedQualityFeedbackRoute();
+    const { repository, pollId, server } = await seedQualityFeedbackRoute({
+      voteAs: [voterA],
+    });
 
     await withServer(server, async (baseUrl) => {
       for (const body of [
@@ -111,7 +201,9 @@ describe('POST /polls/:pollId/quality-feedback', () => {
         { feedback_tag: '不太想答' },
         { feedback_tag: null },
       ]) {
-        const response = await request(baseUrl, pollId, body);
+        const response = await request(baseUrl, pollId, body, {
+          'X-User-Id': voterA,
+        });
         expect(response.status).toBe(400);
         expect(response.body).toMatchObject({ error: 'POLL_VALIDATION' });
       }
@@ -121,7 +213,9 @@ describe('POST /polls/:pollId/quality-feedback', () => {
   });
 
   it('rejects extra fields, including forbidden linkage fields', async () => {
-    const { repository, pollId, server } = await seedQualityFeedbackRoute();
+    const { repository, pollId, server } = await seedQualityFeedbackRoute({
+      voteAs: [voterA],
+    });
 
     await withServer(server, async (baseUrl) => {
       for (const field of [
@@ -143,10 +237,15 @@ describe('POST /polls/:pollId/quality-feedback', () => {
         'threshold_state',
         'bucket_state',
       ]) {
-        const response = await request(baseUrl, pollId, {
-          feedback_tag: '表達清楚',
-          [field]: 'forbidden',
-        });
+        const response = await request(
+          baseUrl,
+          pollId,
+          {
+            feedback_tag: '表達清楚',
+            [field]: 'forbidden',
+          },
+          { 'X-User-Id': voterA },
+        );
         expect(response.status, field).toBe(400);
         expect(response.body, field).toMatchObject({ error: 'POLL_VALIDATION' });
       }
@@ -155,55 +254,15 @@ describe('POST /polls/:pollId/quality-feedback', () => {
     expect(repository.qualityFeedbackAggregates.size).toBe(0);
   });
 
-  it('does not require login or read user/session identity', async () => {
-    const { repository, pollId, server } = await seedQualityFeedbackRoute();
-
-    await withServer(server, async (baseUrl) => {
-      const anonymous = await request(baseUrl, pollId, { feedback_tag: '期待結果' });
-      const withIgnoredHeaders = await request(
-        baseUrl,
-        pollId,
-        { feedback_tag: '期待結果' },
-        {
-          'X-User-Id': '44444444-4444-4444-8444-444444444444',
-          Cookie: 'creator_session=malformed-public-cookie',
-        },
-      );
-
-      expect(anonymous.status).toBe(201);
-      expect(withIgnoredHeaders.status).toBe(201);
-      expectSuccessBodySafe(anonymous.body);
-      expectSuccessBodySafe(withIgnoredHeaders.body);
-    });
-
-    expect(repository.qualityFeedbackAggregates.get(`${pollId}:期待結果`)).toMatchObject({
-      aggregate_count: 2,
-    });
-  });
-
-  it('does not read option selection, vote token, or counter shard data', async () => {
-    const { repository, pollId, server } = await seedQualityFeedbackRoute();
-
-    await withServer(server, async (baseUrl) => {
-      const response = await request(baseUrl, pollId, { feedback_tag: '題目不優' });
-
-      expect(response.status).toBe(201);
-      expectSuccessBodySafe(response.body);
-    });
-
-    expect(repository.referenceAnswerTokens.size).toBe(0);
-    expect(repository.voteTokens.size).toBe(0);
-    expect(repository.voteCounters.size).toBe(0);
-  });
-
-  it('returns existing not-found style for missing polls', async () => {
-    const { repository, server } = await seedQualityFeedbackRoute();
+  it('returns existing not-found style for missing polls after auth', async () => {
+    const { repository, server } = await seedQualityFeedbackRoute({ voteAs: [voterA] });
 
     await withServer(server, async (baseUrl) => {
       const response = await request(
         baseUrl,
         '99999999-9999-4999-8999-999999999999',
         { feedback_tag: '表達清楚' },
+        { 'X-User-Id': voterA },
       );
 
       expect(response.status).toBe(404);

@@ -1,3 +1,5 @@
+import { isPublicDemoChromeAllowed } from './public-mvp-ui.js';
+
 export const QUALITY_FEEDBACK_MVP_TAGS = [
   '表達清楚',
   '選項公平',
@@ -17,19 +19,30 @@ export const QUALITY_FEEDBACK_PANEL_ARIA_LABEL = '投票後題目品質回饋';
 export async function submitQualityFeedback({
   pollId,
   feedbackTag,
+  userId,
   fetchImpl = globalThis.fetch,
+  hostname = globalThis.location?.hostname,
 }) {
+  const headers = {
+    'Content-Type': 'application/json',
+  };
+  if (
+    typeof userId === 'string' &&
+    userId.trim() !== '' &&
+    isPublicDemoChromeAllowed(hostname)
+  ) {
+    headers['X-User-Id'] = userId;
+  }
+
   let response;
   try {
     response = await fetchImpl(
       `/polls/${encodeURIComponent(pollId)}/quality-feedback`,
       {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers,
         body: JSON.stringify({ feedback_tag: feedbackTag }),
-        credentials: 'omit',
+        credentials: 'same-origin',
       },
     );
   } catch {
@@ -61,7 +74,7 @@ function setAllChipsDisabled(chips, disabled) {
  */
 export function mountPostVoteQualityFeedback(
   parent,
-  { pollId, fetchImpl = globalThis.fetch } = {},
+  { pollId, userId = '', fetchImpl = globalThis.fetch, hostname = globalThis.location?.hostname } = {},
 ) {
   const doc = parent.ownerDocument;
   const wrap = doc.createElement('aside');
@@ -116,7 +129,13 @@ export function mountPostVoteQualityFeedback(
       setAllChipsDisabled(chips, true);
       status.hidden = true;
       try {
-        await submitQualityFeedback({ pollId, feedbackTag: label, fetchImpl });
+        await submitQualityFeedback({
+          pollId,
+          feedbackTag: label,
+          userId,
+          fetchImpl,
+          hostname,
+        });
         submitSucceeded = true;
         showStatus(QUALITY_FEEDBACK_SUCCESS_MESSAGE, 'success');
       } catch {

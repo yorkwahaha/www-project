@@ -121,7 +121,7 @@ describe('Phase 181 post-vote quality feedback UX', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ feedback_tag: '表達清楚' }),
-        credentials: 'omit',
+        credentials: 'same-origin',
       },
     );
     const body = JSON.parse(

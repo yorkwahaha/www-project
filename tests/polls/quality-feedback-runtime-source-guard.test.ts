@@ -78,7 +78,7 @@ describe('Quality feedback runtime source guard', () => {
       expect(block!).not.toContain(forbidden);
     }
     expect(block).toContain('findpollbyid');
-    expect(block).toContain('incrementqualityfeedbackaggregate');
+    expect(block).toContain('recordqualityfeedback');
   });
 
   it('keeps the PostgreSQL aggregate write free of vote, option, and identity linkage', async () => {

@@ -5,6 +5,7 @@ import pg from 'pg';
 const REQUIRED_TEST_DATABASE = 'www_test';
 
 const BUSINESS_TABLES = [
+  'poll_quality_feedback_receipts',
   'poll_reports',
   'abuse_review_case_events',
   'abuse_review_actions',

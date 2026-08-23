@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { recordQualityFeedbackDiagnostic } from '../logging/safe-diagnostic.js';
 import { PollError, PollValidationError } from '../polls/errors.js';
 import type { PollService } from '../polls/service.js';
 import {
@@ -20,14 +21,30 @@ export async function handlePostQualityFeedback(
   res: ServerResponse,
   pollId: string,
   pollService: PollService,
+  requirePublicVoteUserAuth: (req: IncomingMessage) => Promise<string>,
 ): Promise<void> {
+  let userId: string | undefined;
   try {
+    userId = await requirePublicVoteUserAuth(req);
     const body = await readJsonBody<QualityFeedbackBody>(req);
     const feedbackTag = parseQualityFeedbackTag(body);
-    const result = await pollService.submitQualityFeedback(pollId, feedbackTag);
+
+    recordQualityFeedbackDiagnostic({
+      pollId,
+      userId,
+      phase: 'request_received',
+    });
+
+    const result = await pollService.submitQualityFeedback(pollId, userId, feedbackTag);
+
+    recordQualityFeedbackDiagnostic({
+      pollId,
+      userId,
+      phase: 'success',
+    });
     sendJson(res, 201, result);
   } catch (err) {
-    handleQualityFeedbackRouteError(res, err);
+    handleQualityFeedbackRouteError(res, err, { pollId, userId });
   }
 }
 
@@ -49,14 +66,34 @@ function parseQualityFeedbackTag(body: QualityFeedbackBody): QualityFeedbackTag 
   return value as QualityFeedbackTag;
 }
 
-function handleQualityFeedbackRouteError(res: ServerResponse, err: unknown): void {
+function handleQualityFeedbackRouteError(
+  res: ServerResponse,
+  err: unknown,
+  ctx: { pollId: string; userId?: string },
+): void {
+  const response = mapRouteError(err);
+  recordQualityFeedbackDiagnostic({
+    pollId: ctx.pollId,
+    userId: ctx.userId ?? 'unknown',
+    phase: 'error',
+    error: { code: response.error, message: response.message },
+  });
+  sendJson(res, response.statusCode, {
+    error: response.error,
+    message: response.message,
+  });
+}
+
+function mapRouteError(err: unknown): {
+  statusCode: number;
+  error: string;
+  message: string;
+} {
   if (err instanceof PollError) {
-    sendJson(res, err.statusCode, { error: err.code, message: err.message });
-    return;
+    return { statusCode: err.statusCode, error: err.code, message: err.message };
   }
   if (err instanceof SyntaxError) {
-    sendJson(res, 400, { error: 'INVALID_JSON', message: 'Invalid JSON body' });
-    return;
+    return { statusCode: 400, error: 'INVALID_JSON', message: 'Invalid JSON body' };
   }
-  sendJson(res, 500, { error: 'INTERNAL_ERROR', message: 'Internal server error' });
+  return { statusCode: 500, error: 'INTERNAL_ERROR', message: 'Internal server error' };
 }

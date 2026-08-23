@@ -124,15 +124,18 @@ describe('Phase 180-R quality feedback write API runtime review checkpoint', () 
     );
   });
 
-  it('confirms Phase 180 added no new feedback migration files', async () => {
+  it('lists quality-feedback related migrations without replacing the aggregate table', async () => {
     const migrationFiles = (await readdir(join(process.cwd(), 'migrations'))).filter((name) =>
       name.endsWith('.sql'),
     );
 
     expect(migrationFiles).toContain('012_phase177_quality_feedback_aggregate_foundation.sql');
     expect(
-      migrationFiles.filter((name) => /quality.?feedback/i.test(name)),
-    ).toEqual(['012_phase177_quality_feedback_aggregate_foundation.sql']);
+      migrationFiles.filter((name) => /quality.?feedback/i.test(name)).sort(),
+    ).toEqual([
+      '012_phase177_quality_feedback_aggregate_foundation.sql',
+      '015_g4_quality_feedback_receipts.sql',
+    ]);
   });
 
   it('confirms protected vote, auth, profile, and Reference Answer files remain feedback-free', async () => {

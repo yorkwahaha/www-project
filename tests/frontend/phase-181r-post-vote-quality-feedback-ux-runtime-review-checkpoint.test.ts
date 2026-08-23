@@ -48,13 +48,13 @@ describe('Phase 181-R post-vote quality feedback UX runtime review checkpoint', 
     expect(doc).toContain('Phase 182 blockers: none identified');
   });
 
-  it('confirms feedback submit uses feedback_tag only with credentials omit', async () => {
+  it('confirms feedback submit uses feedback_tag only with credentials same-origin', async () => {
     const source = await readFile(join(process.cwd(), POST_VOTE_FEEDBACK), 'utf8');
     const lower = source.toLowerCase();
 
     expect(source).toContain('/quality-feedback');
     expect(source).toContain("JSON.stringify({ feedback_tag: feedbackTag })");
-    expect(source).toContain("credentials: 'omit'");
+    expect(source).toContain("credentials: 'same-origin'");
 
     for (const forbidden of FORBIDDEN_PAYLOAD_PATTERNS) {
       expect(lower).not.toContain(`${forbidden}:`);

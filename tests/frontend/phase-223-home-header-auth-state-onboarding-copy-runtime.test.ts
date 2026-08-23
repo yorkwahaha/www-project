@@ -107,7 +107,7 @@ describe('Phase 223 home header auth state onboarding copy runtime', () => {
       ui.PUBLIC_PROFILE_COMPLETION_PROMPT_HINT,
     );
     expect(ui.PUBLIC_PROFILE_COMPLETION_PROMPT_HINT).toContain('出生年月');
-    expect(ui.PUBLIC_PROFILE_COMPLETION_PROMPT_HINT).toContain('居住地區');
+    expect(ui.PUBLIC_PROFILE_COMPLETION_PROMPT_HINT).toContain('目前主要居住地');
     expect(ui.PUBLIC_PROFILE_COMPLETION_PROMPT_HINT).toContain('不代表你一定符合或不符合');
     expect(ui.PUBLIC_VOTE_PRE_VOTE_INCOMPLETE_PROFILE_HINT).toBe(
       ui.PUBLIC_PROFILE_COMPLETION_PROMPT_HINT,

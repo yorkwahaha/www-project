@@ -167,7 +167,7 @@ describe('Phase 224 home header auth state onboarding copy runtime review checkp
       publicUi.PUBLIC_PROFILE_COMPLETION_PROMPT_HINT,
     );
     expect(publicUi.PUBLIC_PROFILE_COMPLETION_PROMPT_HINT).toMatch(/出生年月/);
-    expect(publicUi.PUBLIC_PROFILE_COMPLETION_PROMPT_HINT).toMatch(/居住地區/);
+    expect(publicUi.PUBLIC_PROFILE_COMPLETION_PROMPT_HINT).toMatch(/目前主要居住地/);
     expect(publicUi.PUBLIC_VOTE_PRE_VOTE_INCOMPLETE_PROFILE_HINT).toBe(
       publicUi.PUBLIC_PROFILE_COMPLETION_PROMPT_HINT,
     );

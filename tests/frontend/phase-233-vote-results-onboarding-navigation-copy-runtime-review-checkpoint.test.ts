@@ -119,7 +119,7 @@ describe('Phase 233 vote results onboarding navigation copy runtime review check
     };
 
     votePage.syncVotePageOnboardingCopy(documentObject, { pollId });
-    expect(reminder.textContent).toBe(ui.PUBLIC_VOTE_PAGE_REMINDER_LEAD);
+    expect(reminder.textContent).toBe(ui.PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD);
     expect(policyList.replaceChildren).toHaveBeenCalled();
     expect(followBody.textContent).toBe(ui.PUBLIC_VOTE_FOLLOW_RESULTS_PANEL_BODY);
     expect(followMockNote.textContent).toBe(ui.PUBLIC_VOTE_FOLLOW_RESULTS_MOCK_NOTE);

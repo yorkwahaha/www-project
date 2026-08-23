@@ -21,7 +21,7 @@
         <p class="mvp-brand">個人資料</p>
         <h1 id="profile-heading">投票資格資料</h1>
         <p class="mvp-lead" id="profile-page-lead">
-          填寫出生年月與居住地區有助準備部分問卷的正式投票資格檢查。本頁僅可編輯這兩類欄位；填寫不表示可保證符合或不符合任何問卷資格。
+          填寫出生年月與目前主要居住地有助準備部分問卷的正式投票資格檢查。本頁僅可編輯這兩類欄位；填寫不表示可保證符合或不符合任何問卷資格。
         </p>
       </header>
 
@@ -31,7 +31,7 @@
         aria-labelledby="profile-unauth-heading"
       >
         <h2 id="profile-unauth-heading">需要登入</h2>
-        <p id="profile-unauth-message">請先登入後再編輯出生年月與居住地區。若尚未註冊，請先到註冊頁建立帳號，完成後再回來登入。</p>
+        <p id="profile-unauth-message">請先登入後再編輯出生年月與目前主要居住地。若尚未註冊，請先到註冊頁建立帳號，完成後再回來登入。</p>
         <div class="mvp-form-actions">
           <a id="profile-login-cta" class="mvp-btn-primary" href="/login">前往登入</a>
           <a id="profile-register-cta" class="mvp-btn mvp-btn-secondary" href="/registration">尚未註冊？建立帳號</a>
@@ -56,7 +56,7 @@
             官方投票會在投票當下依產品規則檢查年齡資格。我們只收集到「年／月」，不會要求具體日期或年齡天數。可留空或清除。
           </p>
 
-          <label for="profile-residential-region">居住地區（粗粒度代碼）</label>
+          <label for="profile-residential-region">目前主要居住地（縣市）</label>
           <select id="profile-residential-region" name="residential_region">
             <option value="">未填寫</option>
             <option value="TW-TPE">TW-TPE 台北市</option>
@@ -73,7 +73,7 @@
             <option value="TW-PEN">TW-PEN 澎湖縣</option>
           </select>
           <p class="mvp-form-hint">
-            官方投票會在投票當下依產品規則檢查地區資格。我們只收集粗粒度地區代碼（例如 TW-TPE），不要求街道、門牌或精確位置。可留空或清除。
+            官方投票會在投票當下依產品規則檢查地區資格。請填大多數時間居住的縣市，不是戶籍地。不要求街道、門牌或精確位置。可留空或清除。
           </p>
 
           <div class="mvp-form-actions">

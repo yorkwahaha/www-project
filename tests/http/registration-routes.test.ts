@@ -112,7 +112,7 @@ describe('production registration route foundation', () => {
       id: userId,
       display_name: 'Registered User',
       status: 'active',
-      trust_level: 'low',
+      trust_level: 'official',
       residential_region: 'TW-TPE',
     });
     expect(user?.birth_year_month).toEqual(new Date('1998-07-01T00:00:00.000Z'));

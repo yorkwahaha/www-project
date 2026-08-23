@@ -14,6 +14,7 @@ import {
 } from '../../src/auth/session-cookie.js';
 import { createHttpServer } from '../../src/http/server.js';
 import { createInMemoryPollRepository } from '../../src/polls/in-memory-repository.js';
+import { REFERENCE_ANSWER_LOW_TRUST_ONLY_MESSAGE } from '../../src/polls/reference-answer-messages.js';
 import { createPollService } from '../../src/polls/service.js';
 import type { PollEligibilityRuleRow } from '../../src/polls/types.js';
 import { createInMemoryUserSessionRepository } from '../../src/user-sessions/in-memory-repository.js';
@@ -436,7 +437,7 @@ describe('User profile HTTP routes', () => {
     });
   });
 
-  it('does not apply profile eligibility to Reference Answer after profile update', async () => {
+  it('stops Reference Answer after a complete profile is saved', async () => {
     const repository = createInMemoryPollRepository();
     await repository.ensureUser(lowTrustUserId, 'Low trust');
     const service = createPollService(repository);
@@ -454,10 +455,6 @@ describe('User profile HTTP routes', () => {
       'Creator',
     );
     const [option] = await repository.listOptionsByPollId(created.poll_id);
-    repository.setPollEligibilityRule(profileRule(created.poll_id, {
-      rule_type: 'region',
-      allowed_regions: ['TW-KHH'],
-    }));
     const server = createHttpServer({ pollService: service });
 
     await withServer(server, async (baseUrl) => {
@@ -471,7 +468,59 @@ describe('User profile HTTP routes', () => {
         `/polls/${created.poll_id}/reference-answer`,
         {
           headers: {
-            'Content-Type': 'application/json',
+            'X-User-Id': lowTrustUserId,
+            Cookie: 'creator_session=ignored-public-cookie',
+          },
+          body: { option_id: option!.id },
+        },
+      );
+
+      expect(response).toEqual({
+        status: 403,
+        body: {
+          error: 'POLL_FORBIDDEN',
+          message: REFERENCE_ANSWER_LOW_TRUST_ONLY_MESSAGE,
+        },
+      });
+      expect(repository.referenceAnswerTokens.size).toBe(0);
+      expect(repository.voteTokens.size).toBe(0);
+      expect(repository.voteCounters.size).toBe(0);
+    });
+  });
+
+  it('does not apply poll region eligibility to Reference Answer for incomplete profiles', async () => {
+    const repository = createInMemoryPollRepository();
+    await repository.ensureUser(lowTrustUserId, 'Low trust');
+    const service = createPollService(repository);
+    const created = await service.createPoll(
+      {
+        creatorId: lowTrustUserId,
+        title: 'Reference Answer eligibility boundary',
+        description: '',
+        category: 'general',
+        options: ['One', 'Two'],
+        eligibleRuleId: null,
+        closesAt: new Date(Date.now() + 86_400_000),
+        publish: true,
+      },
+      'Creator',
+    );
+    const [option] = await repository.listOptionsByPollId(created.poll_id);
+    repository.setPollEligibilityRule(
+      profileRule(created.poll_id, {
+        rule_type: 'region',
+        allowed_regions: ['TW-KHH'],
+      }),
+    );
+    const server = createHttpServer({ pollService: service });
+
+    await withServer(server, async (baseUrl) => {
+      const response = await request(
+        baseUrl,
+        'POST',
+        `/polls/${created.poll_id}/reference-answer`,
+        {
+          headers: {
             'X-User-Id': lowTrustUserId,
             Cookie: 'creator_session=ignored-public-cookie',
           },

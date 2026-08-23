@@ -163,11 +163,11 @@ describe('Phase 217 login registration profile state copy runtime', () => {
       publicUi.PUBLIC_PROFILE_SAVE_FAILURE_MESSAGE,
     );
     expect(publicUi.PUBLIC_PROFILE_VIEW_SIGN_IN_REQUIRED_MESSAGE).toContain('出生年月');
-    expect(publicUi.PUBLIC_PROFILE_VIEW_SIGN_IN_REQUIRED_MESSAGE).toContain('居住地區');
+    expect(publicUi.PUBLIC_PROFILE_VIEW_SIGN_IN_REQUIRED_MESSAGE).toContain('目前主要居住地');
     expect(publicUi.PUBLIC_PROFILE_EDIT_SIGN_IN_REQUIRED_MESSAGE).toContain('出生年月');
-    expect(publicUi.PUBLIC_PROFILE_EDIT_SIGN_IN_REQUIRED_MESSAGE).toContain('居住地區');
+    expect(publicUi.PUBLIC_PROFILE_EDIT_SIGN_IN_REQUIRED_MESSAGE).toContain('目前主要居住地');
     expect(publicUi.PUBLIC_PROFILE_VALIDATION_MESSAGE).toContain('出生年月');
-    expect(publicUi.PUBLIC_PROFILE_VALIDATION_MESSAGE).toContain('居住地區');
+    expect(publicUi.PUBLIC_PROFILE_VALIDATION_MESSAGE).toContain('目前主要居住地');
 
     for (const message of [
       publicUi.PUBLIC_PROFILE_VIEW_SIGN_IN_REQUIRED_MESSAGE,

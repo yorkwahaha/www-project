@@ -95,6 +95,45 @@ describe('Official Vote service', () => {
     expect(repository.voteCounters.size).toBe(0);
   });
 
+  it('allows Official Vote from a registered complete-profile user without a trust-level upgrade', async () => {
+    const { repository, service, pollId, optionId } = await seedOfficialVote();
+    const userId = '22222222-2222-4222-8222-222222222222';
+    await repository.createRegisteredUser({
+      userId,
+      displayName: 'Registered',
+      birthYearMonth: new Date('1998-07-01T00:00:00.000Z'),
+      residentialRegion: 'TW-TPE',
+    });
+
+    await expect(service.castOfficialVote(pollId, userId, optionId)).resolves.toEqual({
+      status: 'voted',
+      voted: true,
+    });
+    expect(repository.voteTokens.size).toBe(1);
+    expect(repository.voteCounters.size).toBe(1);
+  });
+
+  it('rejects Official Vote after a complete profile is cleared', async () => {
+    const { repository, service, pollId, optionId } = await seedOfficialVote();
+    const userId = '33333333-3333-4333-8333-333333333333';
+    await repository.createRegisteredUser({
+      userId,
+      displayName: 'Registered',
+      birthYearMonth: new Date('1998-07-01T00:00:00.000Z'),
+      residentialRegion: 'TW-TPE',
+    });
+    await repository.updateUserProfile(userId, {
+      birth_year_month: null,
+      residential_region: null,
+    });
+
+    await expect(service.castOfficialVote(pollId, userId, optionId)).rejects.toMatchObject({
+      code: 'POLL_FORBIDDEN',
+    });
+    expect(repository.voteTokens.size).toBe(0);
+    expect(repository.voteCounters.size).toBe(0);
+  });
+
   it('rejects profile-ineligible Official Vote before token or counter writes', async () => {
     const { repository, service, pollId, optionId } = await seedOfficialVote();
     await addOfficialUser(repository, creatorId);

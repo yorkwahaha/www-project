@@ -108,10 +108,10 @@ export const PUBLIC_REGISTRATION_FORM_LOADING_MESSAGE = '註冊中，請稍候�
 export const PUBLIC_REGISTRATION_DISPLAY_NAME_MESSAGE = '請輸入顯示名稱。';
 export const PUBLIC_REGISTRATION_BIRTH_YEAR_MONTH_MESSAGE =
   '請以 YYYY-MM 格式輸入出生年月。';
-export const PUBLIC_REGISTRATION_REGION_MESSAGE = '請選擇居住地區。';
+export const PUBLIC_REGISTRATION_REGION_MESSAGE = '請選擇目前主要居住地。';
 export const PUBLIC_REGISTRATION_CREDENTIAL_MESSAGE = '請輸入註冊憑證。';
 export const PUBLIC_REGISTRATION_VALIDATION_FAILURE_MESSAGE =
-  '請確認顯示名稱、出生年月與居住地區格式。';
+  '請確認顯示名稱、出生年月與目前主要居住地格式。';
 export const PUBLIC_REGISTRATION_AUTH_FAILURE_MESSAGE =
   '註冊憑證無法通過驗證，請確認後再試。';
 export const PUBLIC_REGISTRATION_ORIGIN_FAILURE_MESSAGE =
@@ -128,7 +128,7 @@ export const PUBLIC_REGISTRATION_FAILURE_MESSAGE =
 /** Frontend-owned profile form state copy. */
 export const PUBLIC_PROFILE_FORM_SAVING_MESSAGE = '儲存中，請稍候。';
 export const PUBLIC_PROFILE_VALIDATION_MESSAGE =
-  '請確認出生年月與居住地區格式。';
+  '請確認出生年月與目前主要居住地格式。';
 
 /** Frontend-owned page load error panel titles. */
 export const PUBLIC_VOTE_PAGE_LOAD_ERROR_TITLE = '無法載入問卷';
@@ -281,7 +281,7 @@ export const PUBLIC_SUCCESS_USER_MESSAGES = [
 export const PUBLIC_VOTE_PRE_VOTE_ANONYMOUS_HINT =
   '正式投票可能需要登入。若你尚未登入，請先登入後再嘗試投票；此提示不代表一定可以完成投票。';
 export const PUBLIC_VOTE_PRE_VOTE_INCOMPLETE_PROFILE_HINT =
-  '部分正式投票可能在送出當下檢查出生年月與居住地區。若尚未填寫，可至個人資料頁補充；這不代表你一定符合或不符合任何投票資格。';
+  '部分正式投票可能在送出當下檢查出生年月與目前主要居住地。若尚未填寫，可至個人資料頁補充；這不代表你一定符合或不符合任何投票資格。';
 export const PUBLIC_VOTE_PRE_VOTE_NEUTRAL_SUBMIT_HINT =
   '送出投票後，系統會依該投票的規則在當下判定是否可計票。此提示不代表一定可以完成投票。';
 export const PUBLIC_VOTE_PRE_VOTE_PROFILE_LOAD_FAILED_HINT =
@@ -332,9 +332,9 @@ export const PUBLIC_MY_POLLS_EMPTY_HEADLINE = '目前還沒有你建立的問卷
 export const PUBLIC_MY_POLLS_SIGN_IN_REQUIRED_MESSAGE =
   '請先登入，才能查看並管理你建立的問卷。若尚未註冊，請先到註冊頁建立帳號，完成後再回來登入。';
 export const PUBLIC_PROFILE_VIEW_SIGN_IN_REQUIRED_MESSAGE =
-  '請先登入後再編輯出生年月與居住地區。若尚未註冊，請先到註冊頁建立帳號，完成後再回來登入。';
+  '請先登入後再編輯出生年月與目前主要居住地。若尚未註冊，請先到註冊頁建立帳號，完成後再回來登入。';
 export const PUBLIC_PROFILE_EDIT_SIGN_IN_REQUIRED_MESSAGE =
-  '請先登入後再編輯出生年月與居住地區。';
+  '請先登入後再編輯出生年月與目前主要居住地。';
 
 /** Allowlist of safe user-visible login / registration / profile state messages. */
 export const PUBLIC_AUTH_STATE_USER_MESSAGES = [
@@ -1019,7 +1019,7 @@ export const PUBLIC_SUPPORTING_NOTES = [
 export const PUBLIC_FORM_PRODUCTION_CREDENTIAL_LABEL = 'Production credential proof';
 export const PUBLIC_FORM_DISPLAY_NAME_LABEL = '顯示名稱';
 export const PUBLIC_FORM_BIRTH_YEAR_MONTH_LABEL = '出生年月（僅到月份）';
-export const PUBLIC_FORM_RESIDENTIAL_REGION_LABEL = '居住地區（粗粒度代碼）';
+export const PUBLIC_FORM_RESIDENTIAL_REGION_LABEL = '目前主要居住地（縣市）';
 export const PUBLIC_FORM_POLL_TITLE_LABEL = '問卷標題';
 export const PUBLIC_FORM_POLL_DESCRIPTION_LABEL = '補充說明（選填）';
 export const PUBLIC_FORM_POLL_CATEGORY_LABEL = '分類（正式上線後開放）';
@@ -1055,13 +1055,13 @@ export const PUBLIC_FORM_REGISTRATION_DISPLAY_NAME_HINT =
 export const PUBLIC_FORM_REGISTRATION_BIRTH_YEAR_MONTH_HINT =
   '官方投票會依產品規則檢查年齡資格；只收集到年／月。';
 export const PUBLIC_FORM_REGISTRATION_RESIDENTIAL_REGION_HINT =
-  '只使用粗粒度地區代碼，不要求街道、門牌或精確位置。';
+  '請填大多數時間居住的縣市，不是戶籍地。不要求街道、門牌或精確位置。';
 export const PUBLIC_FORM_REGISTRATION_CREDENTIAL_FIELD_HINT =
   '憑證只會以 Authorization Bearer 傳送，不會放入註冊資料 JSON。';
 export const PUBLIC_FORM_PROFILE_BIRTH_YEAR_MONTH_HINT =
   '官方投票會在投票當下依產品規則檢查年齡資格。我們只收集到「年／月」，不會要求具體日期或年齡天數。可留空或清除。';
 export const PUBLIC_FORM_PROFILE_RESIDENTIAL_REGION_HINT =
-  '官方投票會在投票當下依產品規則檢查地區資格。我們只收集粗粒度地區代碼（例如 TW-TPE），不要求街道、門牌或精確位置。可留空或清除。';
+  '官方投票會在投票當下依產品規則檢查地區資格。請填大多數時間居住的縣市，不是戶籍地。不要求街道、門牌或精確位置。可留空或清除。';
 
 /** Allowlist of safe user-visible public form field labels. */
 export const PUBLIC_FORM_FIELD_LABELS = [

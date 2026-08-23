@@ -131,7 +131,7 @@ describe('Phase 218 login registration profile state copy runtime review checkpo
 
     expect(profile.PROFILE_VALIDATION_MESSAGE).toBe(publicUi.PUBLIC_PROFILE_VALIDATION_MESSAGE);
     expect(publicUi.PUBLIC_PROFILE_VIEW_SIGN_IN_REQUIRED_MESSAGE).toMatch(/出生年月/);
-    expect(publicUi.PUBLIC_PROFILE_VIEW_SIGN_IN_REQUIRED_MESSAGE).toMatch(/居住地區/);
+    expect(publicUi.PUBLIC_PROFILE_VIEW_SIGN_IN_REQUIRED_MESSAGE).toMatch(/目前主要居住地/);
     expect(profileHtml).toContain(publicUi.PUBLIC_PROFILE_VIEW_SIGN_IN_REQUIRED_MESSAGE);
     expect(profileSource).toContain("fetchImpl('/users/me/profile'");
     expect(profileSource).toContain('birth_year_month');

@@ -254,7 +254,7 @@ describe('registration page frontend', () => {
         residentialRegion: 'Taipei Road 1',
         credential: 'proof',
       }),
-    ).toThrow('請選擇居住地區。');
+    ).toThrow('請選擇目前主要居住地。');
 
     const normalized = normalizeRegistrationFormInput({
       displayName: '  Registered   User  ',

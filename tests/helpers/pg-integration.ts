@@ -92,10 +92,28 @@ export async function setUserTrustLevel(
   userId: string,
   trustLevel: 'low' | 'official',
 ): Promise<void> {
-  await pool.query(`UPDATE users SET trust_level = $2, updated_at = NOW() WHERE id = $1`, [
-    userId,
-    trustLevel,
-  ]);
+  if (trustLevel === 'official') {
+    await pool.query(
+      `UPDATE users
+       SET trust_level = 'official',
+           birth_year_month = COALESCE(birth_year_month, TIMESTAMPTZ '1990-01-01 00:00:00+00'),
+           residential_region = COALESCE(NULLIF(btrim(residential_region), ''), 'TW-TPE'),
+           updated_at = NOW()
+       WHERE id = $1`,
+      [userId],
+    );
+    return;
+  }
+
+  await pool.query(
+    `UPDATE users
+     SET trust_level = 'low',
+         birth_year_month = NULL,
+         residential_region = NULL,
+         updated_at = NOW()
+     WHERE id = $1`,
+    [userId],
+  );
 }
 
 export async function waitForBlockedPollLocks(

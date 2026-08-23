@@ -8,6 +8,8 @@ import type {
   PollEligibilityRuleRow,
   QualityFeedbackAggregateRow,
   QualityFeedbackTag,
+  PollReportReasonCode,
+  PollReportRow,
   PollReferenceAnswerTokenRow,
   PollRow,
   PublicLifecycleState,
@@ -26,6 +28,7 @@ import {
   PollLockedPeriodConflictError,
   PollNotFoundError,
   PollValidationError,
+  QualityFeedbackNotVotedError,
 } from './errors.js';
 import {
   isParticipationAllowed,
@@ -93,6 +96,20 @@ export type PollRepository = {
     pollId: string,
     feedbackTag: QualityFeedbackTag,
   ): Promise<QualityFeedbackAggregateRow>;
+  recordQualityFeedback(input: {
+    pollId: string;
+    userId: string;
+    feedbackTag: QualityFeedbackTag;
+    submittedAt: Date;
+  }): Promise<QualityFeedbackAggregateRow>;
+  insertPollReport(input: {
+    pollId: string;
+    reporterId: string;
+    reasonCode: PollReportReasonCode;
+    reasonText: string | null;
+    createdAt: Date;
+  }): Promise<PollReportRow>;
+  countReporterPollReportsSince(reporterId: string, since: Date): Promise<number>;
 };
 
 export function createPgPollRepository(pool: Pool): PollRepository {
@@ -142,6 +159,10 @@ export function createPgPollRepository(pool: Pool): PollRepository {
       ),
     incrementQualityFeedbackAggregate: (pollId, feedbackTag) =>
       incrementQualityFeedbackAggregate(pool, pollId, feedbackTag),
+    recordQualityFeedback: (input) => recordQualityFeedback(pool, input),
+    insertPollReport: (input) => insertPollReport(pool, input),
+    countReporterPollReportsSince: (reporterId, since) =>
+      countReporterPollReportsSince(pool, reporterId, since),
   };
 }
 
@@ -329,11 +350,11 @@ async function incrementVoteCounter(
 }
 
 async function incrementQualityFeedbackAggregate(
-  pool: Pool,
+  db: Pool | PoolClient,
   pollId: string,
   feedbackTag: QualityFeedbackTag,
 ): Promise<QualityFeedbackAggregateRow> {
-  const result = await pool.query<QualityFeedbackAggregateRow>(
+  const result = await db.query<QualityFeedbackAggregateRow>(
     `INSERT INTO poll_quality_feedback_aggregate (
        poll_id, feedback_tag, aggregate_count, updated_at
      )
@@ -346,6 +367,93 @@ async function incrementQualityFeedbackAggregate(
     [pollId, feedbackTag],
   );
   return result.rows[0]!;
+}
+
+async function recordQualityFeedback(
+  pool: Pool,
+  input: {
+    pollId: string;
+    userId: string;
+    feedbackTag: QualityFeedbackTag;
+    submittedAt: Date;
+  },
+): Promise<QualityFeedbackAggregateRow> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const vote = await client.query(
+      `SELECT 1
+         FROM poll_vote_tokens
+        WHERE user_id = $1
+          AND poll_id = $2
+        LIMIT 1`,
+      [input.userId, input.pollId],
+    );
+    if ((vote.rowCount ?? 0) === 0) {
+      throw new QualityFeedbackNotVotedError();
+    }
+    await client.query(
+      `INSERT INTO poll_quality_feedback_receipts (
+         user_id, poll_id, submitted_at
+       )
+       VALUES ($1, $2, $3)`,
+      [input.userId, input.pollId, input.submittedAt],
+    );
+    const aggregate = await incrementQualityFeedbackAggregate(
+      client,
+      input.pollId,
+      input.feedbackTag,
+    );
+    await client.query('COMMIT');
+    return aggregate;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function insertPollReport(
+  pool: Pool,
+  input: {
+    pollId: string;
+    reporterId: string;
+    reasonCode: PollReportReasonCode;
+    reasonText: string | null;
+    createdAt: Date;
+  },
+): Promise<PollReportRow> {
+  const result = await pool.query<PollReportRow>(
+    `INSERT INTO poll_reports (
+       poll_id, reporter_id, reason_code, reason_text, created_at
+     )
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, poll_id, reporter_id, reason_code, reason_text, created_at`,
+    [
+      input.pollId,
+      input.reporterId,
+      input.reasonCode,
+      input.reasonText,
+      input.createdAt,
+    ],
+  );
+  return result.rows[0]!;
+}
+
+async function countReporterPollReportsSince(
+  pool: Pool,
+  reporterId: string,
+  since: Date,
+): Promise<number> {
+  const result = await pool.query<{ report_count: string }>(
+    `SELECT COUNT(*)::text AS report_count
+     FROM poll_reports
+     WHERE reporter_id = $1
+       AND created_at >= $2`,
+    [reporterId, since],
+  );
+  return Number(result.rows[0]?.report_count ?? 0);
 }
 
 async function listQualityFeedbackAggregatesByPollId(
@@ -398,6 +506,10 @@ async function updateUserProfile(
     `UPDATE users
      SET birth_year_month = $2,
          residential_region = $3,
+         trust_level = CASE
+           WHEN $2 IS NOT NULL AND $3 IS NOT NULL AND btrim($3) <> '' THEN 'official'
+           ELSE 'low'
+         END,
          updated_at = now()
      WHERE id = $1
      RETURNING
@@ -451,9 +563,10 @@ async function createRegisteredUser(
        id,
        display_name,
        birth_year_month,
-       residential_region
+       residential_region,
+       trust_level
      )
-     VALUES ($1, $2, $3, $4)
+     VALUES ($1, $2, $3, $4, 'official')
      ON CONFLICT (id) DO NOTHING
      RETURNING
        id, display_name, trust_level, status,

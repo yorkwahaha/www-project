@@ -5,6 +5,7 @@ import type {
   PollOptionVoteCounterRow,
   PollEligibilityRuleRow,
   QualityFeedbackAggregateRow,
+  PollReportRow,
   PollReferenceAnswerTokenRow,
   PollRow,
   PollStatus,
@@ -21,6 +22,7 @@ import {
   PollLockedPeriodConflictError,
   PollNotFoundError,
   PollValidationError,
+  QualityFeedbackNotVotedError,
 } from './errors.js';
 import {
   INVALID_OFFICIAL_VOTE_OPTION_MESSAGE,
@@ -34,7 +36,10 @@ import {
   isPublicHomeFeedEligible,
   participationRejectionMessage,
 } from './public-visibility.js';
-import { isOfficialVoteUser } from './trust.js';
+import { derivedTrustLevel, isOfficialVoteUser } from './trust.js';
+
+const TEST_OFFICIAL_BIRTH_YEAR_MONTH = new Date('1990-01-01T00:00:00.000Z');
+const TEST_OFFICIAL_RESIDENTIAL_REGION = 'TW-TPE';
 
 /** In-memory repository for unit tests (no PostgreSQL required). */
 export function createInMemoryPollRepository(): PollRepository & {
@@ -43,6 +48,8 @@ export function createInMemoryPollRepository(): PollRepository & {
   readonly referenceAnswerTokens: Map<string, PollReferenceAnswerTokenRow>;
   readonly eligibilityRules: Map<string, PollEligibilityRuleRow>;
   readonly qualityFeedbackAggregates: Map<string, QualityFeedbackAggregateRow>;
+  readonly qualityFeedbackReceipts: Map<string, { user_id: string; poll_id: string; submitted_at: Date }>;
+  readonly pollReports: Map<string, PollReportRow>;
   readonly voteTokens: Map<string, PollVoteTokenRow>;
   readonly voteCounters: Map<string, PollOptionVoteCounterRow>;
   setUserTrustLevel(userId: string, trustLevel: TrustLevel): void;
@@ -50,6 +57,7 @@ export function createInMemoryPollRepository(): PollRepository & {
     userId: string,
     profile: Pick<UserRow, 'birth_year_month' | 'residential_region'>,
   ): void;
+  setUserCreatedAt(userId: string, createdAt: Date): void;
   setPollEligibilityRule(rule: PollEligibilityRuleRow): void;
   failNextVoteTokenInsert(): void;
   failNextVoteCounterIncrement(): void;
@@ -60,6 +68,11 @@ export function createInMemoryPollRepository(): PollRepository & {
   const referenceAnswerTokens = new Map<string, PollReferenceAnswerTokenRow>();
   const eligibilityRules = new Map<string, PollEligibilityRuleRow>();
   const qualityFeedbackAggregates = new Map<string, QualityFeedbackAggregateRow>();
+  const qualityFeedbackReceipts = new Map<
+    string,
+    { user_id: string; poll_id: string; submitted_at: Date }
+  >();
+  const pollReports = new Map<string, PollReportRow>();
   const voteTokens = new Map<string, PollVoteTokenRow>();
   const voteCounters = new Map<string, PollOptionVoteCounterRow>();
   let failVoteTokenInsert = false;
@@ -71,22 +84,42 @@ export function createInMemoryPollRepository(): PollRepository & {
     referenceAnswerTokens,
     eligibilityRules,
     qualityFeedbackAggregates,
+    qualityFeedbackReceipts,
+    pollReports,
     voteTokens,
     voteCounters,
 
     setUserTrustLevel(userId, trustLevel) {
       const user = users.get(userId);
-      if (user) {
-        user.trust_level = trustLevel;
+      if (!user) {
+        return;
       }
+      if (trustLevel === 'official') {
+        user.birth_year_month ??= TEST_OFFICIAL_BIRTH_YEAR_MONTH;
+        user.residential_region ??= TEST_OFFICIAL_RESIDENTIAL_REGION;
+      } else {
+        user.birth_year_month = null;
+        user.residential_region = null;
+      }
+      user.trust_level = derivedTrustLevel(user);
     },
 
     setUserProfile(userId, profile) {
       const user = users.get(userId);
-      if (user) {
-        user.birth_year_month = profile.birth_year_month;
-        user.residential_region = profile.residential_region;
+      if (!user) {
+        return;
       }
+      user.birth_year_month = profile.birth_year_month;
+      user.residential_region = profile.residential_region;
+      user.trust_level = derivedTrustLevel(user);
+    },
+
+    setUserCreatedAt(userId, createdAt) {
+      const user = users.get(userId);
+      if (!user) {
+        return;
+      }
+      user.created_at = createdAt;
     },
 
     setPollEligibilityRule(rule) {
@@ -129,7 +162,10 @@ export function createInMemoryPollRepository(): PollRepository & {
       const user: UserRow = {
         id: input.userId,
         display_name: input.displayName,
-        trust_level: 'low',
+        trust_level: derivedTrustLevel({
+          birth_year_month: input.birthYearMonth,
+          residential_region: input.residentialRegion,
+        }),
         status: 'active',
         birth_year_month: input.birthYearMonth,
         residential_region: input.residentialRegion,
@@ -147,6 +183,7 @@ export function createInMemoryPollRepository(): PollRepository & {
       }
       user.birth_year_month = input.birth_year_month;
       user.residential_region = input.residential_region;
+      user.trust_level = derivedTrustLevel(user);
       user.updated_at = new Date();
       return user;
     },
@@ -540,6 +577,50 @@ export function createInMemoryPollRepository(): PollRepository & {
       };
       qualityFeedbackAggregates.set(key, row);
       return row;
+    },
+
+    async recordQualityFeedback(input) {
+      const voteKey = `${input.userId}:${input.pollId}`;
+      if (!voteTokens.has(voteKey)) {
+        throw new QualityFeedbackNotVotedError();
+      }
+      const receiptKey = `${input.userId}:${input.pollId}`;
+      if (qualityFeedbackReceipts.has(receiptKey)) {
+        const error = new Error('duplicate quality feedback') as Error & { code: string };
+        error.code = '23505';
+        throw error;
+      }
+      qualityFeedbackReceipts.set(receiptKey, {
+        user_id: input.userId,
+        poll_id: input.pollId,
+        submitted_at: input.submittedAt,
+      });
+      return this.incrementQualityFeedbackAggregate(input.pollId, input.feedbackTag);
+    },
+
+    async insertPollReport(input) {
+      const key = `${input.pollId}:${input.reporterId}`;
+      if (pollReports.has(key)) {
+        const error = new Error('duplicate poll report') as Error & { code: string };
+        error.code = '23505';
+        throw error;
+      }
+      const row: PollReportRow = {
+        id: crypto.randomUUID(),
+        poll_id: input.pollId,
+        reporter_id: input.reporterId,
+        reason_code: input.reasonCode,
+        reason_text: input.reasonText,
+        created_at: input.createdAt,
+      };
+      pollReports.set(key, row);
+      return row;
+    },
+
+    async countReporterPollReportsSince(reporterId, since) {
+      return [...pollReports.values()].filter(
+        (row) => row.reporter_id === reporterId && row.created_at.getTime() >= since.getTime(),
+      ).length;
     },
   };
 }

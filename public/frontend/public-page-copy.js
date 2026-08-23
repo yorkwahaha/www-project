@@ -13,7 +13,7 @@ export const PUBLIC_REGISTRATION_READY_HINT =
   '請填寫帳號資料與已核准的登入憑證。註冊完成後仍須前往登入。';
 
 export const PUBLIC_PROFILE_COMPLETION_PROMPT_HINT =
-  '部分正式投票可能在送出當下檢查出生年月與居住地區。若尚未填寫，可至個人資料頁補充；這不代表你一定符合或不符合任何投票資格。';
+  '部分正式投票可能在送出當下檢查出生年月與目前主要居住地。若尚未填寫，可至個人資料頁補充；這不代表你一定符合或不符合任何投票資格。';
 
 export const PUBLIC_HOME_HERO_LEAD =
   '收集中不公開票數；截止後才顯示彙總結果，並進入約 5 天公開鎖定期。';
@@ -45,7 +45,7 @@ export const PUBLIC_EXPLORE_PAGE_LEAD =
   '依最近發布顯示目前可公開探索、仍在收集中的問卷。不提供熱門、票數、個人化或榜單排序；列表亦不顯示票數或結果百分比。';
 
 export const PUBLIC_REGISTRATION_PAGE_BANNER_BODY =
-  '正式註冊表單已開放：送出顯示名稱、出生年月、居住地區與已核准憑證。註冊完成後請前往登入頁；不會自動登入，也不會自動建立瀏覽器工作階段。';
+  '正式註冊表單已開放：送出顯示名稱、出生年月、目前主要居住地與已核准憑證。註冊完成後請前往登入頁；不會自動登入，也不會自動建立瀏覽器工作階段。';
 
 export const PUBLIC_LOGIN_PAGE_BANNER_BODY =
   '正式登入表單已開放：送出已核准憑證即可登入。若剛完成註冊，請用註冊時的相同憑證。缺少有效憑證時，受保護功能會拒絕存取，不會退回本機測試身份。';
@@ -61,7 +61,7 @@ export const PUBLIC_LOGIN_FORM_REGISTRATION_CROSSLINK_HINT =
   '若你剛完成註冊，請用相同憑證登入。尚未註冊？請先前往註冊頁建立帳號。';
 
 export const PUBLIC_LOGIN_PROFILE_NEXT_STEP_HINT =
-  '登入後可先至個人資料頁填寫出生年月與居住地區，有助準備正式投票；這不表示可保證符合任何問卷資格。';
+  '登入後可先至個人資料頁填寫出生年月與目前主要居住地，有助準備正式投票；這不表示可保證符合任何問卷資格。';
 
 export const PUBLIC_PROFILE_SIGNED_IN_GUIDANCE_NOTE =
   '儲存後可在投票當下由系統依各問卷規則判定資格。這不表示可保證符合或不符合任何問卷資格。';
@@ -82,7 +82,7 @@ export const PUBLIC_REGISTRATION_PAGE_LEAD_SECONDARY =
   '本表單不會要求生日日期、街道門牌、精確定位或問卷選項資料。';
 
 export const PUBLIC_PROFILE_PAGE_LEAD =
-  '填寫出生年月與居住地區有助準備部分問卷的正式投票資格檢查。本頁僅可編輯這兩類欄位；填寫不表示可保證符合或不符合任何問卷資格。';
+  '填寫出生年月與目前主要居住地有助準備部分問卷的正式投票資格檢查。本頁僅可編輯這兩類欄位；填寫不表示可保證符合或不符合任何問卷資格。';
 
 export const PUBLIC_MY_POLLS_PAGE_LEAD =
   '在此瀏覽並管理你透過本站台建立流程所建立的問卷。收集中看不到票數；鎖定期內無法下架、修改或刪除。';
@@ -217,7 +217,7 @@ export const PUBLIC_FAQ_ACCOUNT_FLOW_LOGIN_STEP =
   '完成註冊後請使用相同憑證到登入頁登入；登入才會在頁首顯示帳號名稱。';
 
 export const PUBLIC_FAQ_ACCOUNT_FLOW_PROFILE_STEP =
-  '若需準備部分問卷的正式投票，可至個人資料頁填寫出生年月與居住地區；這不表示可保證符合或不符合任何問卷資格。';
+  '若需準備部分問卷的正式投票，可至個人資料頁填寫出生年月與目前主要居住地；這不表示可保證符合或不符合任何問卷資格。';
 
 export const PUBLIC_FAQ_CREATOR_FLOW_DEMO_STEP =
   '建立問卷頁預設為展示模式，送出僅做欄位檢查，資料不會儲存。';
@@ -243,13 +243,13 @@ export const PUBLIC_FAQ_PROFILE_DEMO_BOUNDARY_NOTE =
   '本機展示時，個人資料與投票頁可能使用測試身份示範，非正式登入；發起問卷請使用即時模式（?live=1）。正式上線後須透過已核准憑證登入與操作。';
 
 export const PUBLIC_FAQ_PROFILE_FIELDS_PURPOSE_LEAD =
-  '部分問卷僅限特定年齡區間或粗粒度地區的參與者參與正式投票。';
+  '部分問卷僅限特定年齡區間或居住縣市的參與者參與正式投票。';
 
 export const PUBLIC_FAQ_PROFILE_FIELDS_PURPOSE_BODY =
-  '請在個人資料頁填寫出生年／月（不含日期）與粗粒度地區代碼（例如 TW-TPE）。資料只用於資格判斷，不對外公開個人投票紀錄，也不做公開統計分群展示。';
+  '請在個人資料頁填寫出生年／月（不含日期）與目前主要居住地（縣市）。資料只用於資格判斷，不對外公開個人投票紀錄，也不做公開統計分群展示。';
 
 export const PUBLIC_FAQ_PROFILE_ELIGIBILITY_HINT =
-  '部分正式投票可能在送出當下檢查出生年月與居住地區。若尚未填寫，可至個人資料頁補充；這不表示可保證符合或不符合任何問卷資格。';
+  '部分正式投票可能在送出當下檢查出生年月與目前主要居住地。若尚未填寫，可至個人資料頁補充；這不表示可保證符合或不符合任何問卷資格。';
 
 export const PUBLIC_FAQ_COLLECTING_HIDDEN_LEAD =
   '收集中完全不顯示票數、百分比、總計、排名、趨勢或進度。';
@@ -258,7 +258,7 @@ export const PUBLIC_FAQ_COLLECTING_HIDDEN_PURPOSE =
   '目的是讓每位投票者不受已知數字影響，屬於產品設計，不是畫面故障。';
 
 export const PUBLIC_FAQ_ELIGIBILITY_FAILURE_REFERENCE_NOTE =
-  '試填作答目前不依個人資料欄位額外限制。';
+  '未具正式投票資格者只能瀏覽題目，不能送出答案。公開頁不提供試填作答。';
 
 export const PUBLIC_HOME_VALUE_COLLECTING_HIDDEN_BODY = PUBLIC_VOTE_POLICY_COLLECTING_HIDDEN_TEXT;
 

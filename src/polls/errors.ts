@@ -81,3 +81,27 @@ export class PublishedPollImmutableError extends PollError {
     super('PUBLISHED_POLL_IMMUTABLE', message, 403);
   }
 }
+
+export class PollReportDuplicateError extends PollError {
+  constructor(message = '此問卷你已經檢舉過。') {
+    super('POLL_REPORT_DUPLICATE', message, 409);
+  }
+}
+
+export class PollReportDailyLimitError extends PollError {
+  constructor(message = '今日檢舉次數已達上限。') {
+    super('POLL_REPORT_DAILY_LIMIT', message, 429);
+  }
+}
+
+export class QualityFeedbackNotVotedError extends PollError {
+  constructor(message = '需先完成正式投票才能回饋。') {
+    super('QUALITY_FEEDBACK_NOT_VOTED', message, 403);
+  }
+}
+
+export class QualityFeedbackDuplicateError extends PollError {
+  constructor(message = '此問卷你已經回饋過。') {
+    super('QUALITY_FEEDBACK_DUPLICATE', message, 409);
+  }
+}

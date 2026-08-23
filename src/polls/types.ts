@@ -244,11 +244,48 @@ export type QualityFeedbackResult = {
   ok: true;
 };
 
+export const POLL_REPORT_REASON_CODES = [
+  'personal_data',
+  'hate_or_harassment',
+  'category_mismatch',
+  'duplicate',
+  'misleading_typo',
+  'spam_or_ads',
+] as const;
+
+export type PollReportReasonCode = (typeof POLL_REPORT_REASON_CODES)[number];
+
+export type PollReportRow = {
+  id: string;
+  poll_id: string;
+  reporter_id: string;
+  reason_code: PollReportReasonCode;
+  reason_text: string | null;
+  created_at: Date;
+};
+
+export type SubmitPollReportInput = {
+  reasonCode: PollReportReasonCode;
+  reasonText: string | null;
+};
+
+export type PollReportResult = {
+  reported: true;
+};
+
 export type QualityFeedbackAggregateRow = {
   poll_id: string;
   feedback_tag: QualityFeedbackTag;
   aggregate_count: number;
   updated_at: Date;
+};
+
+export type InsertPollReportInput = {
+  pollId: string;
+  reporterId: string;
+  reasonCode: PollReportReasonCode;
+  reasonText: string | null;
+  createdAt: Date;
 };
 
 export type PollResultDisplay = {

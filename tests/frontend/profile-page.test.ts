@@ -88,12 +88,12 @@ describe('profile page frontend', () => {
     expect(html).toContain('name="residential_region"');
     expect(html).toContain('TW-TPE');
     expect(html).toContain('出生年月（僅到月份）');
-    expect(html).toContain('居住地區（粗粒度代碼）');
+    expect(html).toContain('目前主要居住地（縣市）');
     expect(html).toContain('href="/login"');
     expect(html).toContain('id="profile-unauthenticated"');
     expect(html).toContain('id="profile-signed-in-panel"');
     expect(html).toMatch(/id="profile-signed-in-panel"[^>]*\bhidden\b/);
-    expect(html).toMatch(/填寫出生年月與居住地區有助準備部分問卷/);
+    expect(html).toMatch(/填寫出生年月與目前主要居住地有助準備部分問卷/);
     expect(html).not.toMatch(
       /gender|性別|birthday|生日|address|地址|GPS|geocode|precise location|精準位置|option_id|option_text|option_index|X-User-Id|creator_session/i,
     );
@@ -122,7 +122,7 @@ describe('profile page frontend', () => {
       documentObject.getElementById('profile-signed-in-panel')?.hidden,
     ).toBe(true);
     expect(documentObject.getElementById('profile-form-message')?.textContent).toBe(
-      '請先登入後再編輯出生年月與居住地區。若尚未註冊，請先到註冊頁建立帳號，完成後再回來登入。',
+      '請先登入後再編輯出生年月與目前主要居住地。若尚未註冊，請先到註冊頁建立帳號，完成後再回來登入。',
     );
   });
 
@@ -224,13 +224,13 @@ describe('profile page frontend', () => {
         birthYearMonth: '1998-07-01',
         residentialRegion: 'Taipei Road 1',
       }),
-    ).toThrow('請確認出生年月與居住地區格式。');
+    ).toThrow('請確認出生年月與目前主要居住地格式。');
 
     expect(messageForProfileFailure('validation', 'save')).toBe(
-      '請確認出生年月與居住地區格式。',
+      '請確認出生年月與目前主要居住地格式。',
     );
     expect(messageForProfileFailure('unauthenticated', 'save')).toBe(
-      '請先登入後再編輯出生年月與居住地區。',
+      '請先登入後再編輯出生年月與目前主要居住地。',
     );
     expect(messageForProfileFailure('server', 'load')).toBe(
       '目前無法載入個人資料，請稍後再試。',

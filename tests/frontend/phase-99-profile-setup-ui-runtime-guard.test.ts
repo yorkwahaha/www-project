@@ -173,7 +173,7 @@ describe('Phase 99 profile setup UI runtime guard', () => {
         birthYearMonth: '1998-13',
         residentialRegion: 'INVALID',
       }),
-    ).toThrow('請確認出生年月與居住地區格式。');
+    ).toThrow('請確認出生年月與目前主要居住地格式。');
   });
 
   it('keeps profile UI out of registration/login/session/vote/reference paths', async () => {

@@ -84,7 +84,7 @@ describe('Phase 226 registration login profile onboarding navigation copy runtim
     expect(ui.PUBLIC_LOGIN_PAGE_BANNER_BODY).not.toMatch(FORBIDDEN_ENGINEER_COPY);
     expect(ui.PUBLIC_LOGIN_PAGE_LEAD_SECONDARY).not.toMatch(FORBIDDEN_ENGINEER_COPY);
     expect(ui.PUBLIC_PROFILE_PAGE_LEAD).toMatch(/出生年月/);
-    expect(ui.PUBLIC_PROFILE_PAGE_LEAD).toMatch(/居住地區/);
+    expect(ui.PUBLIC_PROFILE_PAGE_LEAD).toMatch(/目前主要居住地/);
     expect(ui.PUBLIC_PROFILE_PAGE_LEAD).toContain('不表示可保證符合或不符合');
     expect(ui.PUBLIC_PROFILE_SIGNED_IN_GUIDANCE_NOTE).toContain(
       '不表示可保證符合或不符合',

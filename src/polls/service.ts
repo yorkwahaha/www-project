@@ -4,7 +4,11 @@ import {
   PublishedPollImmutableError,
   PollForbiddenError,
   PollNotFoundError,
+  PollReportDailyLimitError,
+  PollReportDuplicateError,
   PollValidationError,
+  QualityFeedbackDuplicateError,
+  QualityFeedbackNotVotedError,
   ReferenceAnswerDuplicateError,
 } from './errors.js';
 import type { PollRepository } from './repository.js';
@@ -31,18 +35,21 @@ import type {
   HomeFeedResultSummary,
   RevealPollResult,
   OfficialVoteResult,
+  PollReportReasonCode,
+  PollReportResult,
   ReferenceAnswerResult,
   UnpublishPollResult,
   UpdateUserProfileInput,
   UserProfile,
 } from './types.js';
+import { POLL_REPORT_REASON_CODES } from './types.js';
 import { decodeFeedCursor, encodeFeedCursor, parseFeedLimit } from './feed-cursor.js';
 import {
   INVALID_REFERENCE_ANSWER_OPTION_MESSAGE,
   REFERENCE_ANSWER_LOW_TRUST_ONLY_MESSAGE,
 } from './reference-answer-messages.js';
 import { SHARD_COUNT } from './vote-config.js';
-import { isLowTrustUser } from './trust.js';
+import { isLowTrustUser, isOfficialVoteUser } from './trust.js';
 import {
   isParticipationAllowed,
   isPublicAggregateResultsReadable,
@@ -89,18 +96,36 @@ export type PollService = {
   ): Promise<OfficialVoteResult>;
   submitQualityFeedback(
     pollId: string,
+    userId: string,
     feedbackTag: QualityFeedbackTag,
   ): Promise<QualityFeedbackResult>;
+  submitPollReport(
+    pollId: string,
+    userId: string,
+    reasonCode: PollReportReasonCode,
+    reasonText: string | null,
+  ): Promise<PollReportResult>;
   assertCreatorCannotEditPublishedPoll(): never;
 };
 
 export const CREATOR_OWNED_POLL_LIST_LIMIT = 50;
 
+const POLL_REPORT_DAILY_LIMIT = 5;
+const POLL_REPORT_MIN_ACCOUNT_AGE_MS = 24 * 60 * 60 * 1000;
+const POLL_REPORT_REASON_TEXT_MAX_LENGTH = 500;
+const POLL_REPORT_REASON_CODE_SET = new Set<string>(POLL_REPORT_REASON_CODES);
+const POLL_REPORT_INVALID_REASON_MESSAGE = '請選擇有效的檢舉理由。';
+const POLL_REPORT_REASON_TEXT_TOO_LONG_MESSAGE = '補充說明最多 500 字。';
+const POLL_REPORT_OFFICIAL_IDENTITY_MESSAGE = '需具備正式投票資格才能檢舉。';
+const POLL_REPORT_ACCOUNT_AGE_MESSAGE = '帳號建立未滿 24 小時，暫不能檢舉。';
+const POLL_REPORT_OWN_POLL_MESSAGE = '不能檢舉自己發起的問卷。';
+
 export function createPollService(
   repository: PollRepository,
-  options: { selectShardId?: () => number } = {},
+  options: { selectShardId?: () => number; now?: () => Date } = {},
 ): PollService {
   const selectShardId = options.selectShardId ?? (() => randomInt(0, SHARD_COUNT));
+  const now = options.now ?? (() => new Date());
   return {
     async createPoll(input, displayName) {
       validatePollCreation(input);
@@ -426,13 +451,79 @@ export function createPollService(
       return { status: 'voted', voted: true };
     },
 
-    async submitQualityFeedback(pollId, feedbackTag) {
+    async submitQualityFeedback(pollId, userId, feedbackTag) {
       const poll = await repository.findPollById(pollId);
       if (!poll) {
         throw new PollNotFoundError();
       }
-      await repository.incrementQualityFeedbackAggregate(pollId, feedbackTag);
+      try {
+        await repository.recordQualityFeedback({
+          pollId,
+          userId,
+          feedbackTag,
+          submittedAt: now(),
+        });
+      } catch (err) {
+        if (err instanceof QualityFeedbackNotVotedError) {
+          throw err;
+        }
+        if (isUniqueViolation(err)) {
+          throw new QualityFeedbackDuplicateError();
+        }
+        throw err;
+      }
       return { ok: true };
+    },
+
+    async submitPollReport(pollId, userId, reasonCode, reasonText) {
+      if (!POLL_REPORT_REASON_CODE_SET.has(reasonCode)) {
+        throw new PollValidationError(POLL_REPORT_INVALID_REASON_MESSAGE);
+      }
+      if (reasonText !== null && reasonText.length > POLL_REPORT_REASON_TEXT_MAX_LENGTH) {
+        throw new PollValidationError(POLL_REPORT_REASON_TEXT_TOO_LONG_MESSAGE);
+      }
+
+      const poll = await repository.findPollById(pollId);
+      if (!poll || !isPublicDirectReadable(poll)) {
+        throw new PollNotFoundError();
+      }
+
+      const user = await repository.findUserById(userId);
+      if (!user || user.status !== 'active' || !isOfficialVoteUser(user)) {
+        throw new PollForbiddenError(POLL_REPORT_OFFICIAL_IDENTITY_MESSAGE);
+      }
+
+      const currentTime = now();
+      if (currentTime.getTime() - user.created_at.getTime() < POLL_REPORT_MIN_ACCOUNT_AGE_MS) {
+        throw new PollForbiddenError(POLL_REPORT_ACCOUNT_AGE_MESSAGE);
+      }
+      if (poll.creator_id === userId) {
+        throw new PollForbiddenError(POLL_REPORT_OWN_POLL_MESSAGE);
+      }
+
+      const reportsToday = await repository.countReporterPollReportsSince(
+        userId,
+        utcDayStart(currentTime),
+      );
+      if (reportsToday >= POLL_REPORT_DAILY_LIMIT) {
+        throw new PollReportDailyLimitError();
+      }
+
+      try {
+        await repository.insertPollReport({
+          pollId,
+          reporterId: userId,
+          reasonCode,
+          reasonText,
+          createdAt: currentTime,
+        });
+      } catch (err) {
+        if (isUniqueViolation(err)) {
+          throw new PollReportDuplicateError();
+        }
+        throw err;
+      }
+      return { reported: true };
     },
 
     assertCreatorCannotEditPublishedPoll(): never {
@@ -500,6 +591,10 @@ function isUniqueViolation(err: unknown): boolean {
     'code' in err &&
     err.code === '23505'
   );
+}
+
+function utcDayStart(value: Date): Date {
+  return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
 }
 
 function groupQualityFeedbackAggregatesByPollId(

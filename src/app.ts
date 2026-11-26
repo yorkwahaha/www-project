@@ -5,7 +5,7 @@ import { createPgAbuseAuditEventRepository } from './abuse/audit.js';
 import { createCreatorSessionConfigFromEnv } from './creator-sessions/config.js';
 import { createPgCreatorSessionRepository } from './creator-sessions/repository.js';
 import { createCreatorSessionService } from './creator-sessions/service.js';
-import { getPool } from './db/client.js';
+import { checkDatabaseReady, getPool } from './db/client.js';
 import { createAdminAuthFromEnv } from './http/admin-auth.js';
 import {
   createHttpRateLimitOptionsFromEnv,
@@ -74,6 +74,7 @@ export function createApp(): WwwApp {
           createHttpRateLimitOptionsFromEnv(),
         ),
         abuseAudit: createPgAbuseAuditEventRepository(pool),
+        checkReady: () => checkDatabaseReady(),
         creatorSession: {
           config: creatorSessionConfig,
           service: createCreatorSessionService(
@@ -82,7 +83,7 @@ export function createApp(): WwwApp {
           ),
         },
       });
-      server.listen(port);
+      listenOnRequestedHost(server, port);
       return server;
     },
   };
@@ -95,8 +96,21 @@ export function createAppWithPollService(pollService: PollService): WwwApp {
     },
     startHttpServer(port = Number(process.env.PORT ?? 3000)) {
       const server = createHttpServer({ pollService });
-      server.listen(port);
+      listenOnRequestedHost(server, port);
       return server;
     },
   };
+}
+
+function listenOnRequestedHost(
+  server: ReturnType<typeof createHttpServer>,
+  port: number,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  const host = env.WWW_BIND_HOST?.trim() ?? '';
+  if (host === '') {
+    server.listen(port);
+    return;
+  }
+  server.listen(port, host);
 }

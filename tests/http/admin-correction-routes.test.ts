@@ -331,9 +331,28 @@ describe('GET /admin/correction-requests/:requestId/review-context', () => {
     });
   });
 
-  it('allows correction_target_id only as admin poll structure metadata', async () => {
+  it('rejects new option_text writes and still reads a historical request', async () => {
     const fixture = createAdminHttpFixture();
     const server = createAdminHttpServer(fixture);
+    const historicalId = 'abababab-abab-4aba-8aba-abababababab';
+    fixture.correctionRepo.correctionRequests.set(historicalId, {
+      id: historicalId,
+      poll_id: fixture.pollId,
+      requester_admin_id: fixture.adminId,
+      correction_target_field: 'option_text',
+      correction_target_id: defaultOptionId,
+      original_text: 'Option A label',
+      proposed_text: 'Option A lable',
+      reason: 'Historical typo',
+      status: 'pending',
+      requires_dual_admin: true,
+      spread_score_at_submit: 0,
+      spread_score_locked_until: new Date('2026-06-16T10:00:00.000Z'),
+      valid_until: new Date('2026-06-22T10:00:00.000Z'),
+      submitted_at: defaultSubmittedAt,
+      created_at: defaultSubmittedAt,
+      updated_at: defaultSubmittedAt,
+    });
 
     await withServer(server, async (baseUrl) => {
       const created = await adminRequest(baseUrl, 'POST', '/admin/correction-requests', {
@@ -346,18 +365,23 @@ describe('GET /admin/correction-requests/:requestId/review-context', () => {
           reason: 'Typo',
         },
       });
-      expect(created.status).toBe(201);
+      expect(created.status).toBe(400);
+      expect(created.body.error).toBe('CORRECTION_VALIDATION');
+      expect(created.body.message).toBe('option text corrections are not allowed');
+      expect(JSON.stringify(created.body)).not.toContain(defaultOptionId);
+      expect(JSON.stringify(created.body)).not.toContain('Option A lable');
 
       const response = await adminRequest(
         baseUrl,
         'GET',
-        `/admin/correction-requests/${created.body.request_id as string}/review-context`,
+        `/admin/correction-requests/${historicalId}/review-context`,
         { headers: adminAuthHeaders(readOnlyAdminId) },
       );
       expect(response.status).toBe(200);
       expect(response.body.correction_target_field).toBe('option_text');
       expect(response.body.correction_target_id).toBe(defaultOptionId);
       assertBlindReviewContext(response.body);
+      expect(fixture.correctionRepo.correctionRequests.size).toBe(1);
     });
   });
 
@@ -456,7 +480,7 @@ describe('POST /admin/correction-requests/:requestId/decisions', () => {
     });
   });
 
-  it('allows proposer to reject and finalizes request as rejected', async () => {
+  it('returns 403 when the proposer tries to reject', async () => {
     const fixture = createAdminHttpFixture();
     const server = createAdminHttpServer(fixture);
 
@@ -471,8 +495,10 @@ describe('POST /admin/correction-requests/:requestId/decisions', () => {
           body: { decision: 'reject', reason_code: 'WITHDRAW' },
         },
       );
-      expect(response.status).toBe(200);
-      expect(response.body.request_status).toBe('rejected');
+      expect(response.status).toBe(403);
+      expect(response.body.error).toBe('PROPOSER_CANNOT_APPROVE');
+      expect(fixture.correctionRepo.correctionRequests.get(requestId)!.status).toBe('pending');
+      expect(fixture.correctionRepo.decisionLogs).toHaveLength(0);
     });
   });
 
@@ -525,7 +551,19 @@ describe('POST /admin/correction-requests/:requestId/decisions', () => {
         },
       );
       expect(response.status).toBe(200);
-      expect(response.body.request_status).toBe('rejected');
+      expect(response.body.request_status).toBe('pending');
+
+      const second = await adminRequest(
+        baseUrl,
+        'POST',
+        `/admin/correction-requests/${requestId}/decisions`,
+        {
+          headers: adminAuthHeaders(adminCId),
+          body: { decision: 'reject', reason_code: 'NOT_TYPO' },
+        },
+      );
+      expect(second.status).toBe(200);
+      expect(second.body.request_status).toBe('rejected');
     });
   });
 
@@ -602,33 +640,43 @@ describe('POST /admin/correction-requests/:requestId/apply', () => {
     });
   });
 
-  it('applies approved option_text correction with safe DTO', async () => {
+  it('rejects applying a historical approved option_text request', async () => {
     const fixture = createAdminHttpFixture();
     const server = createAdminHttpServer(fixture);
+    const requestId = 'abababab-abab-4aba-8aba-abababababab';
+    fixture.correctionRepo.correctionRequests.set(requestId, {
+      id: requestId,
+      poll_id: fixture.pollId,
+      requester_admin_id: fixture.adminId,
+      correction_target_field: 'option_text',
+      correction_target_id: defaultOptionId,
+      original_text: 'Option A label',
+      proposed_text: 'Option A lable',
+      reason: 'Historical typo',
+      status: 'approved',
+      requires_dual_admin: true,
+      spread_score_at_submit: 0,
+      spread_score_locked_until: new Date('2026-06-16T10:00:00.000Z'),
+      valid_until: new Date('2026-06-22T10:00:00.000Z'),
+      submitted_at: defaultSubmittedAt,
+      created_at: defaultSubmittedAt,
+      updated_at: defaultSubmittedAt,
+    });
 
     await withServer(server, async (baseUrl) => {
-      const created = await adminRequest(baseUrl, 'POST', '/admin/correction-requests', {
-        headers: adminAuthHeaders(fixture.adminId),
-        body: {
-          poll_id: fixture.pollId,
-          correction_target_field: 'option_text',
-          correction_target_id: defaultOptionId,
-          proposed_text: 'Option A lable',
-          reason: 'Typo',
-        },
-      });
-      expect(created.status).toBe(201);
-      const requestId = created.body.request_id as string;
-      await approveCorrectionRequest(baseUrl, requestId);
-
       const response = await adminRequest(baseUrl, 'POST', applyPath(requestId), {
         headers: adminAuthHeaders(adminBId),
       });
 
-      expect(response.status).toBe(200);
-      assertSafeApplyResponse(response.body);
+      expect(response.status).toBe(400);
+      expect(response.body.error).toBe('CORRECTION_VALIDATION');
+      expect(response.body.message).toBe('option text corrections are not allowed');
+      expect(JSON.stringify(response.body)).not.toContain(defaultOptionId);
+      expect(JSON.stringify(response.body)).not.toContain('Option A lable');
       const options = fixture.correctionRepo.optionsByPollId.get(fixture.pollId)!;
-      expect(options[0]!.option_text).toBe('Option A lable');
+      expect(options[0]!.option_text).toBe('Option A label');
+      expect(fixture.correctionRepo.correctionRequests.get(requestId)!.status).toBe('approved');
+      expect(fixture.correctionRepo.correctionLogs).toHaveLength(0);
     });
   });
 

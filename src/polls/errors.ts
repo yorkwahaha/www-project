@@ -94,6 +94,24 @@ export class PollReportDailyLimitError extends PollError {
   }
 }
 
+export class JuryNotAssignedError extends PollError {
+  constructor(message = '你不是本題的陪審成員。') {
+    super('JURY_NOT_ASSIGNED', message, 403);
+  }
+}
+
+export class JuryJudgmentDuplicateError extends PollError {
+  constructor(message = '此陪審判定你已經送出。') {
+    super('JURY_JUDGMENT_DUPLICATE', message, 409);
+  }
+}
+
+export class JuryJudgmentInvalidError extends PollError {
+  constructor(message = '請選擇有效的陪審判定。') {
+    super('JURY_JUDGMENT_INVALID', message, 400);
+  }
+}
+
 export class QualityFeedbackNotVotedError extends PollError {
   constructor(message = '需先完成正式投票才能回饋。') {
     super('QUALITY_FEEDBACK_NOT_VOTED', message, 403);
@@ -103,5 +121,16 @@ export class QualityFeedbackNotVotedError extends PollError {
 export class QualityFeedbackDuplicateError extends PollError {
   constructor(message = '此問卷你已經回饋過。') {
     super('QUALITY_FEEDBACK_DUPLICATE', message, 409);
+  }
+}
+export class JuryResampleExhaustedError extends PollError {
+  constructor(message = '陪審候選抽樣檢查上限已達，請稍後再試。') {
+    super('JURY_RESAMPLE_EXHAUSTED', message, 500);
+  }
+}
+
+export class JurySeatVerificationError extends PollError {
+  constructor(message = '陪審席次寫入資格複核未通過，請稍後再試。') {
+    super('JURY_SEAT_VERIFICATION_FAILED', message, 409);
   }
 }

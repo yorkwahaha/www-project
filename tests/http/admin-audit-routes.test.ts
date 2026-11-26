@@ -474,6 +474,16 @@ describe('GET /admin/correction-audit', () => {
         },
       );
       expect(rejected.status).toBe(200);
+      const secondReject = await adminRequest(
+        baseUrl,
+        'POST',
+        `/admin/correction-requests/${requestId}/decisions`,
+        {
+          headers: adminAuthHeaders(adminCId),
+          body: { decision: 'reject', reason_code: 'PRIVATE_CODE' },
+        },
+      );
+      expect(secondReject.status).toBe(200);
 
       const byStatus = await adminRequest(
         baseUrl,

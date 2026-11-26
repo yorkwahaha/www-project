@@ -17,6 +17,15 @@ describe('lifecycle transition source guard', () => {
     expect(lifecycleWriters).not.toMatch(/\bJOIN\b/i);
     expect(lifecycleWriters).not.toContain('poll_option_vote_counters');
     expect(lifecycleWriters).not.toContain('listVoteAggregatesByPollId');
+
+    const cancelEnd = source.indexOf('async function revealPoll(', start);
+    const cancelOnly = source.slice(start, cancelEnd);
+    expect(cancelEnd).toBeGreaterThan(start);
+    expect(cancelOnly).toContain('clock_timestamp()');
+    expect(cancelOnly).toContain('poll_vote_tokens');
+    expect(cancelOnly).not.toMatch(/\bJOIN\b/i);
+    expect(cancelOnly).not.toContain('poll_option_vote_counters');
+    expect(cancelOnly).not.toContain('reference_answer');
   });
 
   it('keeps scheduler candidate discovery counter-free and join-free', async () => {

@@ -7,11 +7,20 @@ import {
   PollReportDailyLimitError,
   PollReportDuplicateError,
   PollValidationError,
+  JuryNotAssignedError,
+  JuryJudgmentDuplicateError,
+  JuryJudgmentInvalidError,
   QualityFeedbackDuplicateError,
   QualityFeedbackNotVotedError,
   ReferenceAnswerDuplicateError,
 } from './errors.js';
 import type { PollRepository } from './repository.js';
+import {
+  isJuryJudgment,
+  maybeOpenJuryCase,
+  pickSecureRandomIds,
+  resolveJuryCaseIfComplete,
+} from './jury.js';
 import type {
   CreatePollInput,
   CreatePollResult,
@@ -37,6 +46,10 @@ import type {
   OfficialVoteResult,
   PollReportReasonCode,
   PollReportResult,
+  JuryAssignmentResult,
+  UserOpenJuryAssignment,
+  JuryJudgment,
+  JuryJudgmentResult,
   ReferenceAnswerResult,
   UnpublishPollResult,
   UpdateUserProfileInput,
@@ -105,6 +118,13 @@ export type PollService = {
     reasonCode: PollReportReasonCode,
     reasonText: string | null,
   ): Promise<PollReportResult>;
+  getJuryAssignment(pollId: string, userId: string): Promise<JuryAssignmentResult>;
+  listJuryAssignments(userId: string): Promise<UserOpenJuryAssignment[]>;
+  submitJuryJudgment(
+    pollId: string,
+    userId: string,
+    judgment: JuryJudgment,
+  ): Promise<JuryJudgmentResult>;
   assertCreatorCannotEditPublishedPoll(): never;
 };
 
@@ -122,10 +142,15 @@ const POLL_REPORT_OWN_POLL_MESSAGE = '不能檢舉自己發起的問卷。';
 
 export function createPollService(
   repository: PollRepository,
-  options: { selectShardId?: () => number; now?: () => Date } = {},
+  options: {
+    selectShardId?: () => number;
+    now?: () => Date;
+    pickSeatIds?: (ids: readonly string[], count: number) => string[];
+  } = {},
 ): PollService {
   const selectShardId = options.selectShardId ?? (() => randomInt(0, SHARD_COUNT));
   const now = options.now ?? (() => new Date());
+  const pickSeatIds = options.pickSeatIds ?? pickSecureRandomIds;
   return {
     async createPoll(input, displayName) {
       validatePollCreation(input);
@@ -501,29 +526,104 @@ export function createPollService(
         throw new PollForbiddenError(POLL_REPORT_OWN_POLL_MESSAGE);
       }
 
-      const reportsToday = await repository.countReporterPollReportsSince(
-        userId,
-        utcDayStart(currentTime),
-      );
-      if (reportsToday >= POLL_REPORT_DAILY_LIMIT) {
-        throw new PollReportDailyLimitError();
-      }
-
-      try {
-        await repository.insertPollReport({
-          pollId,
-          reporterId: userId,
-          reasonCode,
-          reasonText,
-          createdAt: currentTime,
-        });
-      } catch (err) {
-        if (isUniqueViolation(err)) {
-          throw new PollReportDuplicateError();
+      const executeInTx = async (txRepo: PollRepository): Promise<PollReportResult> => {
+        const reportsToday = await txRepo.countReporterPollReportsSince(
+          userId,
+          utcDayStart(currentTime),
+        );
+        if (reportsToday >= POLL_REPORT_DAILY_LIMIT) {
+          throw new PollReportDailyLimitError();
         }
-        throw err;
+
+        try {
+          await txRepo.insertPollReport({
+            pollId,
+            reporterId: userId,
+            reasonCode,
+            reasonText,
+            createdAt: currentTime,
+          });
+        } catch (err) {
+          if (isUniqueViolation(err)) {
+            throw new PollReportDuplicateError();
+          }
+          throw err;
+        }
+        await maybeOpenJuryCase(txRepo, poll, reasonCode, currentTime, pickSeatIds);
+        return { reported: true };
+      };
+
+      if (repository.withGovernanceTransaction) {
+        return repository.withGovernanceTransaction(pollId, executeInTx, { reporterId: userId });
       }
-      return { reported: true };
+      return withLocalReporterQuotaMutex(userId, () =>
+        withLocalPollGovernanceMutex(pollId, () => executeInTx(repository)),
+      );
+    },
+
+    async getJuryAssignment(pollId, userId) {
+      const poll = await repository.findPollById(pollId);
+      if (!poll || !isPublicDirectReadable(poll)) {
+        throw new PollNotFoundError();
+      }
+      const assignment = await repository.findOpenJuryAssignment(pollId, userId);
+      if (!assignment) {
+        return { assigned: false };
+      }
+      return {
+        assigned: true,
+        poll_id: assignment.poll_id,
+        reason_code: assignment.reason_code,
+      };
+    },
+
+    async listJuryAssignments(userId) {
+      return repository.listOpenJuryAssignments(userId);
+    },
+
+    async submitJuryJudgment(pollId, userId, judgment) {
+      if (!isJuryJudgment(judgment)) {
+        throw new JuryJudgmentInvalidError();
+      }
+      const poll = await repository.findPollById(pollId);
+      if (!poll || !isPublicDirectReadable(poll)) {
+        throw new PollNotFoundError();
+      }
+      const executeInTx = async (txRepo: PollRepository): Promise<JuryJudgmentResult> => {
+        const assignment = await txRepo.findOpenJuryAssignment(pollId, userId, true, true);
+        if (!assignment) {
+          throw new JuryNotAssignedError();
+        }
+        const submittedAt = now();
+        try {
+          await txRepo.insertJuryJudgment({
+            caseId: assignment.case_id,
+            userId,
+            judgment,
+            submittedAt,
+          });
+        } catch (err) {
+          if (isUniqueViolation(err)) {
+            throw new JuryJudgmentDuplicateError();
+          }
+          throw err;
+        }
+        await resolveJuryCaseIfComplete(
+          txRepo,
+          poll,
+          assignment.case_id,
+          assignment.reason_code,
+          assignment.round,
+          submittedAt,
+          pickSeatIds,
+        );
+        return { recorded: true };
+      };
+
+      if (repository.withGovernanceTransaction) {
+        return repository.withGovernanceTransaction(pollId, executeInTx);
+      }
+      return withLocalPollGovernanceMutex(pollId, () => executeInTx(repository));
     },
 
     assertCreatorCannotEditPublishedPoll(): never {
@@ -696,17 +796,9 @@ function toHomeRevealedResultSummary(
     return null;
   }
 
-  let leadingIndex = -1;
-  let leadingCount = -1n;
-  counts.forEach((count, index) => {
-    if (count > leadingCount) {
-      leadingCount = count;
-      leadingIndex = index;
-    }
-  });
-
+  const leadingIndex = findUniqueLeadingIndex(counts, total);
   let leadingOption: HomeFeedResultSummary['leading_option'] = null;
-  if (leadingIndex >= 0) {
+  if (leadingIndex !== null) {
     const displayPercentage = formatPercentage(counts[leadingIndex]!, total);
     if (displayPercentage !== null) {
       leadingOption = {
@@ -791,20 +883,65 @@ function getResultTier(total: bigint): {
   return { displayMode: 'precise', totalVotesDisplay: '500+' };
 }
 
-function formatPercentage(count: bigint, total: bigint): string | null {
+/**
+ * Numeric percentage step shared by result text and the home leader.
+ * 30–99: 10-point floor. 100–499: rounded whole percent. 500+: tenths.
+ * Home leadership compares this step, never the formatted string or raw count.
+ */
+function percentageStep(count: bigint, total: bigint): bigint | null {
   if (total < 30n) {
     return null;
   }
   if (total < 100n) {
-    const lower = (count * 100n / total / 10n) * 10n;
-    const upper = lower + 10n > 100n ? 100n : lower + 10n;
-    return lower === upper ? '約 100%' : `約 ${lower}–${upper}%`;
+    return (count * 100n / total / 10n) * 10n;
   }
   if (total < 500n) {
-    return `約 ${(count * 100n + total / 2n) / total}%`;
+    return (count * 100n + total / 2n) / total;
   }
-  const tenths = (count * 1_000n + total / 2n) / total;
-  return `${tenths / 10n}.${tenths % 10n}%`;
+  return (count * 1_000n + total / 2n) / total;
+}
+
+function formatPercentage(count: bigint, total: bigint): string | null {
+  const step = percentageStep(count, total);
+  if (step === null) {
+    return null;
+  }
+  if (total < 100n) {
+    const upper = step + 10n > 100n ? 100n : step + 10n;
+    return step === upper ? '約 100%' : `約 ${step}–${upper}%`;
+  }
+  if (total < 500n) {
+    return `約 ${step}%`;
+  }
+  return `${step / 10n}.${step % 10n}%`;
+}
+
+function findUniqueLeadingIndex(counts: bigint[], total: bigint): number | null {
+  let bestIndex: number | null = null;
+  let bestStep: bigint | null = null;
+  let unique = false;
+  counts.forEach((count, index) => {
+    const step = percentageStep(count, total);
+    if (step === null) {
+      return;
+    }
+    if (bestStep === null || bestIndex === null) {
+      bestStep = step;
+      bestIndex = index;
+      unique = true;
+      return;
+    }
+    if (step > bestStep) {
+      bestStep = step;
+      bestIndex = index;
+      unique = true;
+      return;
+    }
+    if (step === bestStep) {
+      unique = false;
+    }
+  });
+  return unique ? bestIndex : null;
 }
 
 function formatCount(count: bigint, total: bigint): string | null {
@@ -817,4 +954,44 @@ function formatCount(count: bigint, total: bigint): string | null {
     return `約 ${lower}–${upper} 票`;
   }
   return `約 ${((count + 5n) / 10n) * 10n} 票`;
+}
+
+const localReporterQuotaMutexes = new Map<string, Promise<void>>();
+
+async function withLocalReporterQuotaMutex<T>(
+  reporterId: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const previous = localReporterQuotaMutexes.get(reporterId) ?? Promise.resolve();
+  let release: () => void = () => {};
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  localReporterQuotaMutexes.set(reporterId, previous.then(() => current, () => current));
+  await previous;
+  try {
+    return await operation();
+  } finally {
+    release();
+  }
+}
+
+const localPollGovernanceMutexes = new Map<string, Promise<void>>();
+
+async function withLocalPollGovernanceMutex<T>(
+  pollId: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const previous = localPollGovernanceMutexes.get(pollId) ?? Promise.resolve();
+  let release: () => void = () => {};
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  localPollGovernanceMutexes.set(pollId, previous.then(() => current, () => current));
+  await previous;
+  try {
+    return await operation();
+  } finally {
+    release();
+  }
 }

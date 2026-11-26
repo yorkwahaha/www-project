@@ -1,4 +1,5 @@
 import type { CorrectionApplyRepository, ApplyCorrectionRequestParams } from './correction-apply-repository.js';
+import { assertApplyTargetShape as assertSharedApplyTargetShape } from './correction-apply-target.js';
 import {
   CorrectionAlreadyAppliedError,
   CorrectionExpiredError,
@@ -7,10 +8,11 @@ import {
   CorrectionRequestNotApprovedError,
   CorrectionRequestNotFoundError,
   CorrectionStaleTargetError,
-  CorrectionValidationError,
 } from './errors.js';
+import { assertOptionTextCorrectionBlocked } from './typo-guard.js';
 import type { InMemoryCorrectionRepository } from './in-memory-correction-repository.js';
 import { isPollEligibleForCorrectionRequest } from './poll-correction-eligibility.js';
+import { calculateSpreadScore } from './spread-score-stub.js';
 import type {
   ApplyCorrectionRequestResult,
   PollCorrectionLogRow,
@@ -26,10 +28,18 @@ export function createInMemoryCorrectionApplyRepository(
   };
 }
 
+function resolveAppliedAt(params: ApplyCorrectionRequestParams): Date {
+  if (params.now) {
+    return params.now();
+  }
+  return params.appliedAt ?? new Date();
+}
+
 async function applyInMemory(
   base: InMemoryCorrectionRepository,
   params: ApplyCorrectionRequestParams,
 ): Promise<ApplyCorrectionRequestResult> {
+  // 1. Check request
   const request = base.correctionRequests.get(params.requestId);
   if (!request) {
     throw new CorrectionRequestNotFoundError();
@@ -40,26 +50,45 @@ async function applyInMemory(
   if (request.status !== 'approved') {
     throw new CorrectionRequestNotApprovedError();
   }
-  if (params.appliedAt.getTime() > request.valid_until.getTime()) {
-    request.status = 'expired';
-    request.updated_at = params.appliedAt;
-    base.correctionRequests.set(request.id, request);
-    throw new CorrectionExpiredError('Correction request has expired', true);
-  }
-
   assertApplyTargetShape(request);
 
+  // 2. Check poll
   const poll = base.polls.get(request.poll_id);
   if (!poll) {
     throw new CorrectionPollNotFoundError();
   }
+
+  // 3. Obtain single fresh effective time AFTER obtaining necessary poll and request
+  const effectiveAppliedAt = resolveAppliedAt(params);
+
+  // 4. 7-day expiration check (committed before checking poll status eligibility)
+  if (effectiveAppliedAt.getTime() > request.valid_until.getTime()) {
+    request.status = 'expired';
+    request.updated_at = effectiveAppliedAt;
+    base.correctionRequests.set(request.id, request);
+    throw new CorrectionExpiredError('Correction request has expired', true);
+  }
+
+  // 5. Poll eligibility check (only for non-expired requests)
   if (!isPollEligibleForCorrectionRequest(poll.status)) {
     throw new CorrectionPollNotEligibleError();
   }
 
-  const updated = applyTargetTextInMemory(base, request, params.appliedAt);
+  // 5. Spread Score recomputation guard (> 24h & <= 7d, before all apply side-effects)
+  let recomputedScore: number | undefined;
+  if (effectiveAppliedAt.getTime() > request.spread_score_locked_until.getTime()) {
+    const voteSum = await base.sumOfficialVoteCount(request.poll_id);
+    recomputedScore = calculateSpreadScore(voteSum);
+  }
+
+  // 6. Apply side-effects
+  const updated = applyTargetTextInMemory(base, request, effectiveAppliedAt);
   if (!updated) {
     throw new CorrectionStaleTargetError();
+  }
+
+  if (recomputedScore !== undefined) {
+    request.spread_score_at_submit = recomputedScore;
   }
 
   const log: PollCorrectionLogRow = {
@@ -72,13 +101,13 @@ async function applyInMemory(
     original_text: request.original_text,
     applied_text: request.proposed_text,
     public_notice_id: null,
-    applied_at: params.appliedAt,
-    created_at: params.appliedAt,
+    applied_at: effectiveAppliedAt,
+    created_at: effectiveAppliedAt,
   };
   base.correctionLogs.push(log);
 
   request.status = 'applied';
-  request.updated_at = params.appliedAt;
+  request.updated_at = effectiveAppliedAt;
   base.correctionRequests.set(request.id, request);
 
   return {
@@ -91,19 +120,7 @@ async function applyInMemory(
 }
 
 function assertApplyTargetShape(request: CorrectionRequestRow): void {
-  if (request.correction_target_field === 'option_text') {
-    if (!request.correction_target_id) {
-      throw new CorrectionValidationError(
-        'correction_target_id is required for option_text corrections',
-      );
-    }
-    return;
-  }
-  if (request.correction_target_id !== null) {
-    throw new CorrectionValidationError(
-      'correction_target_id must not be set for title or description corrections',
-    );
-  }
+  assertSharedApplyTargetShape(request);
 }
 
 function applyTargetTextInMemory(
@@ -136,13 +153,6 @@ function applyTargetTextInMemory(
     return true;
   }
 
-  const options = base.optionsByPollId.get(request.poll_id) ?? [];
-  const option = options.find((row) => row.id === request.correction_target_id);
-  if (!option || option.option_text !== request.original_text) {
-    return false;
-  }
-  option.option_text = request.proposed_text;
-  option.updated_at = appliedAt;
-  base.optionsByPollId.set(request.poll_id, options);
-  return true;
+  assertOptionTextCorrectionBlocked(request.correction_target_field);
+  return false;
 }

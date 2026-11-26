@@ -221,6 +221,10 @@ describe('Correction decision PostgreSQL integration', () => {
       decision: 'reject',
       reason_code: 'NO',
     });
+    await decisionService.submitCorrectionDecision(rejectRequest.request_id, adminCId, {
+      decision: 'reject',
+      reason_code: 'NO',
+    });
 
     const rejected = await pool.query<{ status: string }>(
       `SELECT status FROM poll_correction_requests WHERE id = $1`,

@@ -90,7 +90,7 @@ npm run migrate:check
 | `npm test` | Full vitest suite including privacy/integrity guards |
 | `npm run typecheck` | TypeScript compile check without emit |
 | `npm run build` | Produce `dist/` deployment artifact |
-| `npm run migrate:check` | Validate **16** SQL files in `migrations/` without DB |
+| `npm run migrate:check` | Validate **17** SQL files in `migrations/` without DB |
 
 ### 4.2 Cutover execution sequence (successor execute phase only — **not run in Phase 316-B-plan**)
 

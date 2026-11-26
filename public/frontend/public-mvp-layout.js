@@ -200,6 +200,11 @@ export function renderSiteHeader(mount, options = {}) {
     myPolls.href = '/my-polls';
     myPolls.textContent = '我的問卷';
 
+    const jury = doc.createElement('a');
+    jury.className = 'mvp-btn mvp-btn-ghost mvp-btn-sm';
+    jury.href = '/jury';
+    jury.textContent = '陪審';
+
     const profile = doc.createElement('a');
     profile.className = 'mvp-btn mvp-btn-ghost mvp-btn-sm';
     profile.href = '/profile';
@@ -210,7 +215,7 @@ export function renderSiteHeader(mount, options = {}) {
     create.href = '/polls/new';
     create.textContent = '發起提問';
 
-    actions.append(myPolls, profile, create);
+    actions.append(myPolls, jury, profile, create);
   } else {
     const login = doc.createElement('a');
     login.className = 'mvp-btn mvp-btn-ghost mvp-btn-sm';
@@ -441,6 +446,21 @@ export function mountSiteChrome(documentObject, options = {}) {
           : '';
       void (async () => {
         const loginState = await mountLoginStateRead(documentObject, options);
+        if (loginState?.status === 'authenticated') {
+          const actions = header.querySelector('.mvp-site-actions');
+          if (actions && !actions.querySelector('a[href="/jury"]')) {
+            const jury = documentObject.createElement('a');
+            jury.className = 'mvp-btn mvp-btn-ghost mvp-btn-sm';
+            jury.href = '/jury';
+            jury.textContent = '陪審';
+            const profile = actions.querySelector('a[href="/profile"]');
+            if (profile) {
+              actions.insertBefore(jury, profile);
+            } else {
+              actions.append(jury);
+            }
+          }
+        }
         if (pathname === '/' || pathname === '') {
           await mountProfileCompletionPrompt(documentObject, {
             ...options,

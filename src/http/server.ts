@@ -21,6 +21,7 @@ import {
 import { createCreatorPollRouteHandlers } from './creator-poll-routes.js';
 import { handleAdminRouteError } from './admin-error.js';
 import { createPollRouteHandlers } from './poll-routes.js';
+import { PollError } from '../polls/errors.js';
 import { createGovernanceEventRouteHandlers } from './governance-event-routes.js';
 import { createPublicNoticeRouteHandlers } from './public-notice-routes.js';
 import {
@@ -66,6 +67,11 @@ export type HttpServerOptions = {
   registration?: RegistrationRouteOptions;
   rateLimit?: false | HttpRateLimitOptions | HttpRateLimiter;
   abuseAudit?: AbuseAuditEventRepository;
+  /**
+   * Database readiness. Omitted probes stay unavailable and do not open a pool.
+   * Throw or false both become a fixed 503 with no driver detail.
+   */
+  checkReady?: () => Promise<boolean>;
 };
 
 export function createHttpServer(options: HttpServerOptions) {
@@ -109,6 +115,13 @@ export function createHttpServer(options: HttpServerOptions) {
   const registrationRoutes = options.registration
     ? createRegistrationRouteHandlers(options.registration)
     : null;
+  const requirePublicVoteUserAuth = async (req: IncomingMessage): Promise<string> => {
+    const auth = await userAuthResolver.resolveUserAuth(req);
+    if (auth === null) {
+      throw new PollError('AUTH_REQUIRED', 'User authentication is required', 401);
+    }
+    return auth.user_id;
+  };
   const rateLimiter = options.rateLimit === false
     ? null
     : isHttpRateLimiter(options.rateLimit)
@@ -122,6 +135,19 @@ export function createHttpServer(options: HttpServerOptions) {
         sendJson(res, 413, {
           error: 'PAYLOAD_TOO_LARGE',
           message: 'Request body is too large',
+        });
+        return;
+      }
+      const requestUrl = new URL(req.url ?? '/', 'http://localhost');
+      if ((req.method ?? 'GET') === 'GET' && requestUrl.pathname === '/health/ready') {
+        let ready = false;
+        try {
+          ready = options.checkReady ? await options.checkReady() : false;
+        } catch {
+          ready = false;
+        }
+        sendJson(res, ready ? 200 : 503, {
+          status: ready ? 'ready' : 'unavailable',
         });
         return;
       }
@@ -176,7 +202,7 @@ function getHttpRateLimitBucket(
   if (
     method === 'POST' &&
     (path === '/polls' ||
-      /^\/polls\/[^/]+\/(?:reference-answer|cancel|close|unpublish|vote|vote-by-index|quality-feedback|reports)$/.test(
+      /^\/polls\/[^/]+\/(?:reference-answer|cancel|close|unpublish|vote|vote-by-index|quality-feedback|reports|jury-judgments)$/.test(
         path,
       ))
   ) {
@@ -691,6 +717,28 @@ async function routeRequest(
     return;
   }
 
+  const juryAssignmentMatch = path.match(/^\/polls\/([^/]+)\/jury-assignment$/);
+  if (juryAssignmentMatch && method === 'GET') {
+    const pollId = juryAssignmentMatch[1]!;
+    if (!POLL_ID_PATTERN.test(pollId)) {
+      sendJson(res, 400, { error: 'INVALID_POLL_ID', message: 'Invalid poll id' });
+      return;
+    }
+    await pollRoutes.handleGetJuryAssignment(req, res, pollId);
+    return;
+  }
+
+  const juryJudgmentMatch = path.match(/^\/polls\/([^/]+)\/jury-judgments$/);
+  if (juryJudgmentMatch && method === 'POST') {
+    const pollId = juryJudgmentMatch[1]!;
+    if (!POLL_ID_PATTERN.test(pollId)) {
+      sendJson(res, 400, { error: 'INVALID_POLL_ID', message: 'Invalid poll id' });
+      return;
+    }
+    await pollRoutes.handlePostJuryJudgment(req, res, pollId);
+    return;
+  }
+
   const resultMatch = path.match(/^\/polls\/([^/]+)\/results$/);
   if (resultMatch && method === 'GET') {
     const pollId = resultMatch[1]!;
@@ -791,6 +839,15 @@ async function routeRequest(
     return;
   }
 
+  if (method === 'GET' && path === '/frontend/poll-jury.js') {
+    await sendPublicFile(
+      res,
+      'frontend/poll-jury.js',
+      'text/javascript; charset=utf-8',
+    );
+    return;
+  }
+
   if (method === 'GET' && path === '/frontend/profile-page.js') {
     await sendPublicFile(res, 'frontend/profile-page.js', 'text/javascript; charset=utf-8');
     return;
@@ -868,6 +925,31 @@ async function routeRequest(
     return;
   }
 
+  if (method === 'GET' && path === '/jury-assignments') {
+    await pollRoutes.handleListJuryAssignments(req, res);
+    return;
+  }
+
+  if (method === 'GET' && path === '/jury') {
+    await sendPublicFile(res, 'jury.html', 'text/html; charset=utf-8');
+    return;
+  }
+
+  const juryPageMatch = path.match(/^\/jury\/([^/]+)$/);
+  if (juryPageMatch && method === 'GET') {
+    const pollId = juryPageMatch[1]!;
+    if (!isPublicMvpPagePollId(pollId)) {
+      sendJson(res, 400, { error: 'INVALID_POLL_ID', message: 'Invalid poll id' });
+      return;
+    }
+    await sendPublicFile(res, 'jury.html', 'text/html; charset=utf-8');
+    return;
+  }
+
+  if (method === 'GET' && path === '/frontend/jury-page.js') {
+    await sendPublicFile(res, 'frontend/jury-page.js', 'text/javascript; charset=utf-8');
+    return;
+  }
   if (method === 'GET' && path === '/my-polls') {
     await sendPublicFile(res, 'my-polls.html', 'text/html; charset=utf-8');
     return;

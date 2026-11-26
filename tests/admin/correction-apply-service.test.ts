@@ -7,8 +7,11 @@ import {
   CorrectionAlreadyAppliedError,
   CorrectionExpiredError,
   CorrectionPollNotEligibleError,
+  CorrectionPollNotFoundError,
   CorrectionRequestNotApprovedError,
+  CorrectionScoreUnavailableError,
   CorrectionStaleTargetError,
+  CorrectionValidationError,
 } from '../../src/admin/errors.js';
 import { createInMemoryCorrectionApplyRepository } from '../../src/admin/in-memory-correction-apply-repository.js';
 import { createInMemoryCorrectionDecisionRepository } from '../../src/admin/in-memory-correction-decision-repository.js';
@@ -82,11 +85,20 @@ function setup(poll: PollRow = basePoll()) {
   correctionRepo.setOptions(poll.id, pollOptions());
   const decisionRepo = createInMemoryCorrectionDecisionRepository(correctionRepo);
   const applyRepo = createInMemoryCorrectionApplyRepository(correctionRepo);
-  const now = () => submittedAt;
+  let currentTime = submittedAt;
+  const now = () => currentTime;
   const correctionService = createCorrectionService(correctionRepo, { now });
   const decisionService = createCorrectionDecisionService(decisionRepo, { now });
   const applyService = createCorrectionApplyService(applyRepo, { now });
-  return { correctionRepo, correctionService, decisionService, applyService };
+  return {
+    correctionRepo,
+    correctionService,
+    decisionService,
+    applyService,
+    setTime: (t: Date) => {
+      currentTime = t;
+    },
+  };
 }
 
 async function approveRequest(
@@ -144,23 +156,38 @@ describe('CorrectionApplyService.applyCorrectionRequest', () => {
     expect(correctionRepo.polls.get(pollId)!.description).toBe('Original descrption');
   });
 
-  it('applies approved option_text only for same-poll option', async () => {
-    const { correctionRepo, correctionService, decisionService, applyService } = setup();
-    const created = await correctionService.createCorrectionRequest({
-      adminUserId: proposerId,
-      pollId,
-      correctionTargetField: 'option_text',
-      correctionTargetId: optionAId,
-      proposedText: 'Option A lable',
-      reason: 'Typo',
+  it('rejects a historical approved option_text request without side effects', async () => {
+    const { correctionRepo, applyService } = setup();
+    const requestId = 'abababab-abab-4aba-8aba-abababababab';
+    correctionRepo.correctionRequests.set(requestId, {
+      id: requestId,
+      poll_id: pollId,
+      requester_admin_id: proposerId,
+      correction_target_field: 'option_text',
+      correction_target_id: optionAId,
+      original_text: 'Option A label',
+      proposed_text: 'Option A lable',
+      reason: 'Historical typo',
+      status: 'approved',
+      requires_dual_admin: true,
+      spread_score_at_submit: 0,
+      spread_score_locked_until: new Date('2026-06-16T10:00:00.000Z'),
+      valid_until: new Date('2026-06-22T10:00:00.000Z'),
+      submitted_at: submittedAt,
+      created_at: submittedAt,
+      updated_at: submittedAt,
     });
-    await approveRequest(decisionService, created.request_id);
 
-    await applyService.applyCorrectionRequest(created.request_id, applierId);
+    await expect(
+      applyService.applyCorrectionRequest(requestId, applierId),
+    ).rejects.toBeInstanceOf(CorrectionValidationError);
 
     const options = correctionRepo.optionsByPollId.get(pollId)!;
-    expect(options.find((row) => row.id === optionAId)!.option_text).toBe('Option A lable');
+    expect(options.find((row) => row.id === optionAId)!.option_text).toBe('Option A label');
     expect(options.find((row) => row.id === optionBId)!.option_text).toBe('Option B label');
+    expect(correctionRepo.correctionRequests.get(requestId)!.status).toBe('approved');
+    expect(correctionRepo.correctionLogs).toHaveLength(0);
+    expect(correctionRepo.polls.get(pollId)!.status).toBe('active');
   });
 
   it('rejects apply when only one approve (pending request)', async () => {
@@ -193,6 +220,10 @@ describe('CorrectionApplyService.applyCorrectionRequest', () => {
     });
 
     await decisionService.submitCorrectionDecision(created.request_id, adminBId, {
+      decision: 'reject',
+      reason_code: 'NO',
+    });
+    await decisionService.submitCorrectionDecision(created.request_id, adminCId, {
       decision: 'reject',
       reason_code: 'NO',
     });
@@ -251,6 +282,62 @@ describe('CorrectionApplyService.applyCorrectionRequest', () => {
     expect(correctionRepo.correctionLogs).toHaveLength(0);
   });
 
+  it('expires approved request past valid_until even if poll status became ineligible', async () => {
+    const { correctionRepo, correctionService, decisionService, applyService } = setup();
+    const created = await correctionService.createCorrectionRequest({
+      adminUserId: proposerId,
+      pollId,
+      correctionTargetField: 'title',
+      proposedText: 'Original Titel',
+      reason: 'Typo',
+    });
+    await approveRequest(decisionService, created.request_id);
+    const stored = correctionRepo.correctionRequests.get(created.request_id)!;
+    stored.valid_until = new Date('2026-06-14T00:00:00.000Z');
+    correctionRepo.correctionRequests.set(created.request_id, stored);
+
+    // Poll becomes closed/ineligible before apply
+    correctionRepo.polls.get(pollId)!.status = 'closed';
+
+    // Must expire the request rather than throwing CorrectionPollNotEligibleError
+    await expect(
+      applyService.applyCorrectionRequest(created.request_id, applierId),
+    ).rejects.toBeInstanceOf(CorrectionExpiredError);
+
+    expect(correctionRepo.correctionRequests.get(created.request_id)!.status).toBe('expired');
+  });
+
+  it('blocks option_text correction even if request is past valid_until without marking expired', async () => {
+    const { correctionRepo, applyService } = setup();
+    const requestId = crypto.randomUUID();
+    const pastValidUntil = new Date('2026-06-14T00:00:00.000Z');
+    correctionRepo.correctionRequests.set(requestId, {
+      id: requestId,
+      poll_id: pollId,
+      requester_admin_id: proposerId,
+      correction_target_field: 'option_text',
+      correction_target_id: optionAId,
+      original_text: 'Option A label',
+      proposed_text: 'Option A lable',
+      reason: 'Historical typo',
+      status: 'approved',
+      requires_dual_admin: true,
+      spread_score_at_submit: 0,
+      spread_score_locked_until: new Date('2026-06-16T10:00:00.000Z'),
+      valid_until: pastValidUntil,
+      submitted_at: submittedAt,
+      created_at: submittedAt,
+      updated_at: submittedAt,
+    });
+
+    await expect(
+      applyService.applyCorrectionRequest(requestId, applierId),
+    ).rejects.toMatchObject({ message: expect.stringContaining('option text corrections are not allowed') });
+
+    // Status remains approved because target shape check fails before committing expiration
+    expect(correctionRepo.correctionRequests.get(requestId)!.status).toBe('approved');
+  });
+
   it('leaves request approved when original_text is stale', async () => {
     const { correctionRepo, correctionService, decisionService, applyService } = setup();
     const created = await correctionService.createCorrectionRequest({
@@ -307,10 +394,13 @@ describe('CorrectionApplyService.applyCorrectionRequest', () => {
 
     await expect(
       applyService.applyCorrectionRequest(requestId, applierId),
-    ).rejects.toBeInstanceOf(CorrectionStaleTargetError);
+    ).rejects.toBeInstanceOf(CorrectionValidationError);
+
+    expect(correctionRepo.correctionRequests.get(requestId)!.status).toBe('approved');
+    expect(correctionRepo.correctionLogs).toHaveLength(0);
   });
 
-  it('rejects inactive or revoked admin', async () => {
+  it('rejects revoked applier', async () => {
     const { correctionRepo, correctionService, decisionService, applyService } = setup();
     correctionRepo.ensureAdmin(revokedAdminId, 'revoked');
     const created = await correctionService.createCorrectionRequest({
@@ -417,5 +507,118 @@ describe('CorrectionApplyService.applyCorrectionRequest', () => {
     await expect(
       applyService.applyCorrectionRequest(created.request_id, applierId),
     ).rejects.toBeInstanceOf(CorrectionRequestNotApprovedError);
+  });
+
+  describe('D1 Spread Score 24h recomputation & lock window', () => {
+    it('does NOT recompute score when apply occurs within 24 hours of submission (<= locked_until)', async () => {
+      const { correctionRepo, correctionService, decisionService, applyService, setTime } = setup();
+      correctionRepo.setOfficialVoteCount(pollId, 0);
+
+      const created = await correctionService.createCorrectionRequest({
+        adminUserId: proposerId,
+        pollId,
+        correctionTargetField: 'title',
+        proposedText: 'Original Titel',
+        reason: 'Typo',
+      });
+      await approveRequest(decisionService, created.request_id);
+
+      // Votes increase after submission to 60
+      correctionRepo.setOfficialVoteCount(pollId, 60);
+
+      // Apply at +2h (still within 24h lock)
+      setTime(new Date('2026-06-15T12:00:00.000Z'));
+      await applyService.applyCorrectionRequest(created.request_id, applierId);
+
+      const stored = correctionRepo.correctionRequests.get(created.request_id)!;
+      // 24h 內舊值不回填: remains 0
+      expect(stored.spread_score_at_submit).toBe(0);
+      expect(stored.status).toBe('applied');
+    });
+
+    it('recomputes score when apply occurs after 24 hours (> locked_until) and within 7 days', async () => {
+      const { correctionRepo, correctionService, decisionService, applyService, setTime } = setup();
+      correctionRepo.setOfficialVoteCount(pollId, 10);
+
+      const created = await correctionService.createCorrectionRequest({
+        adminUserId: proposerId,
+        pollId,
+        correctionTargetField: 'title',
+        proposedText: 'Original Titel',
+        reason: 'Typo',
+      });
+      await approveRequest(decisionService, created.request_id);
+
+      expect(created.spread_score_at_submit).toBe(10);
+
+      // Votes increase after 24 hours to 75
+      correctionRepo.setOfficialVoteCount(pollId, 75);
+
+      // Apply at +25h (> 24h locked_until, <= 7d valid_until)
+      const applyTime = new Date('2026-06-16T11:00:00.000Z');
+      setTime(applyTime);
+      await applyService.applyCorrectionRequest(created.request_id, applierId);
+
+      const stored = correctionRepo.correctionRequests.get(created.request_id)!;
+      expect(stored.spread_score_at_submit).toBe(75);
+      expect(stored.updated_at).toEqual(applyTime);
+      // Original locked_until and valid_until must NOT be extended
+      expect(stored.spread_score_locked_until.toISOString()).toBe('2026-06-16T10:00:00.000Z');
+      expect(stored.valid_until.toISOString()).toBe('2026-06-22T10:00:00.000Z');
+      expect(stored.status).toBe('applied');
+    });
+
+    it('recomputes and caps score at 100 when votes >= 100 after 24 hours', async () => {
+      const { correctionRepo, correctionService, decisionService, applyService, setTime } = setup();
+      correctionRepo.setOfficialVoteCount(pollId, 10);
+
+      const created = await correctionService.createCorrectionRequest({
+        adminUserId: proposerId,
+        pollId,
+        correctionTargetField: 'title',
+        proposedText: 'Original Titel',
+        reason: 'Typo',
+      });
+      await approveRequest(decisionService, created.request_id);
+
+      // Votes surge to 500
+      correctionRepo.setOfficialVoteCount(pollId, 500);
+
+      // Apply at +25h
+      setTime(new Date('2026-06-16T11:00:00.000Z'));
+      await applyService.applyCorrectionRequest(created.request_id, applierId);
+
+      const stored = correctionRepo.correctionRequests.get(created.request_id)!;
+      expect(stored.spread_score_at_submit).toBe(100);
+    });
+
+    it('fails closed and rolls back without applying changes when counter contains NULL during >24h recompute', async () => {
+      const { correctionRepo, correctionService, decisionService, applyService, setTime } = setup();
+      correctionRepo.setOfficialVoteCount(pollId, 10);
+
+      const created = await correctionService.createCorrectionRequest({
+        adminUserId: proposerId,
+        pollId,
+        correctionTargetField: 'title',
+        proposedText: 'Original Titel',
+        reason: 'Typo',
+      });
+      await approveRequest(decisionService, created.request_id);
+
+      // Corrupt counter data with NULL
+      correctionRepo.setOfficialVoteCount(pollId, null);
+
+      // Apply at +25h
+      setTime(new Date('2026-06-16T11:00:00.000Z'));
+      await expect(
+        applyService.applyCorrectionRequest(created.request_id, applierId),
+      ).rejects.toBeInstanceOf(CorrectionScoreUnavailableError);
+
+      const stored = correctionRepo.correctionRequests.get(created.request_id)!;
+      expect(stored.status).toBe('approved');
+      expect(stored.spread_score_at_submit).toBe(10);
+      expect(correctionRepo.polls.get(pollId)!.title).toBe('Original Title');
+      expect(correctionRepo.correctionLogs).toHaveLength(0);
+    });
   });
 });

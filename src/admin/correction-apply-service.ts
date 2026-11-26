@@ -29,7 +29,7 @@ export function createCorrectionApplyService(
       return repository.applyCorrectionRequestAtomic({
         requestId,
         appliedByAdminId,
-        appliedAt: now(),
+        now,
       });
     },
   };

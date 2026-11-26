@@ -157,4 +157,92 @@ describe('poll lifecycle transitions', () => {
       code: 'ALREADY_UNPUBLISHED',
     });
   });
+
+  it('cancels inside the inclusive 10 minute window when no official vote exists', async () => {
+    const { repository, service, pollId } = await setup();
+    const poll = repository.polls.get(pollId)!;
+    poll.published_at = new Date(Date.now() - TEN_MINUTES_MS + 1_500);
+    const before = contentSnapshot(repository, pollId);
+
+    await expect(service.cancelPoll(pollId, creatorId)).resolves.toEqual({
+      public_lifecycle_state: 'cancelled',
+      message: '問卷已取消，不會產生公開結果。',
+    });
+    expect(contentSnapshot(repository, pollId)).toEqual(before);
+    expect(repository.polls.get(pollId)?.public_lifecycle_state).toBe('cancelled');
+  });
+
+  it('rejects cancel one millisecond past 10 minutes and when published_at is missing or future', async () => {
+    const outside = await setup();
+    outside.repository.polls.get(outside.pollId)!.published_at = new Date(
+      Date.now() - TEN_MINUTES_MS - 1,
+    );
+    await expect(outside.service.cancelPoll(outside.pollId, creatorId)).rejects.toMatchObject({
+      code: 'LIFECYCLE_CONFLICT',
+    });
+    expect(outside.repository.polls.get(outside.pollId)?.public_lifecycle_state).toBe(
+      'collecting',
+    );
+
+    const missing = await setup();
+    missing.repository.polls.get(missing.pollId)!.published_at = null;
+    await expect(missing.service.cancelPoll(missing.pollId, creatorId)).rejects.toMatchObject({
+      code: 'LIFECYCLE_CONFLICT',
+    });
+    expect(missing.repository.polls.get(missing.pollId)?.published_at).toBeNull();
+
+    const future = await setup();
+    const futurePublishedAt = new Date(Date.now() + 60_000);
+    future.repository.polls.get(future.pollId)!.published_at = futurePublishedAt;
+    await expect(future.service.cancelPoll(future.pollId, creatorId)).rejects.toMatchObject({
+      code: 'LIFECYCLE_CONFLICT',
+    });
+    expect(future.repository.polls.get(future.pollId)?.published_at).toEqual(futurePublishedAt);
+  });
+
+  it('rejects cancel after an official vote and still allows cancel after only a reference answer', async () => {
+    const voted = await setup();
+    const before = contentSnapshot(voted.repository, voted.pollId);
+    await voted.repository.ensureUser(otherUserId, 'Voter');
+    voted.repository.setUserTrustLevel(otherUserId, 'official');
+    const optionId = voted.repository.options.get(voted.pollId)![0]!.id;
+    await voted.service.castOfficialVote(voted.pollId, otherUserId, optionId);
+
+    await expect(voted.service.cancelPoll(voted.pollId, creatorId)).rejects.toMatchObject({
+      code: 'LIFECYCLE_CONFLICT',
+    });
+    expect(voted.repository.polls.get(voted.pollId)?.public_lifecycle_state).toBe('collecting');
+    expect(voted.repository.polls.get(voted.pollId)?.cancelled_at).toBeNull();
+    expect(contentSnapshot(voted.repository, voted.pollId)).toEqual(before);
+    expect(voted.repository.voteTokens.size).toBe(1);
+
+    const referenced = await setup();
+    await referenced.repository.createReferenceAnswerToken(
+      otherUserId,
+      referenced.pollId,
+      new Date(),
+      new Date(Date.now() + 86_400_000),
+    );
+    await expect(referenced.service.cancelPoll(referenced.pollId, creatorId)).resolves.toMatchObject({
+      public_lifecycle_state: 'cancelled',
+    });
+  });
 });
+
+const TEN_MINUTES_MS = 10 * 60 * 1000;
+
+function contentSnapshot(
+  repository: ReturnType<typeof createInMemoryPollRepository>,
+  pollId: string,
+) {
+  const poll = repository.polls.get(pollId)!;
+  return {
+    title: poll.title,
+    description: poll.description,
+    category: poll.category,
+    closes_at: poll.closes_at.toISOString(),
+    eligible_rule_id: poll.eligible_rule_id,
+    published_at: poll.published_at?.toISOString() ?? null,
+    options: (repository.options.get(pollId) ?? []).map((option) => option.option_text),
+  };
+}

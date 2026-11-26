@@ -10,6 +10,13 @@ import type {
   QualityFeedbackTag,
   PollReportReasonCode,
   PollReportRow,
+  InsertPublicGovernanceEventInput,
+  JuryAssignment,
+  UserOpenJuryAssignment,
+  JuryCaseOutcome,
+  JuryCaseRow,
+  JuryJudgment,
+  JuryJudgmentRow,
   PollReferenceAnswerTokenRow,
   PollRow,
   PublicLifecycleState,
@@ -29,6 +36,7 @@ import {
   PollNotFoundError,
   PollValidationError,
   QualityFeedbackNotVotedError,
+  JurySeatVerificationError,
 } from './errors.js';
 import {
   isParticipationAllowed,
@@ -110,7 +118,57 @@ export type PollRepository = {
     createdAt: Date;
   }): Promise<PollReportRow>;
   countReporterPollReportsSince(reporterId: string, since: Date): Promise<number>;
+  countPollReportsForReason(
+    pollId: string,
+    reasonCode: PollReportReasonCode,
+  ): Promise<number>;
+  listJuryEligibleUserIds(pollId: string, creatorId: string): Promise<string[]>;
+  verifyJuryCandidates(
+    pollId: string,
+    creatorId: string,
+    candidateIds: string[],
+  ): Promise<string[]>;
+  findJuryCase(
+    pollId: string,
+    reasonCode: PollReportReasonCode,
+    round: number,
+  ): Promise<JuryCaseRow | null>;
+  createJuryCase(input: {
+    pollId: string;
+    reasonCode: PollReportReasonCode;
+    round: number;
+    openedAt: Date;
+    seatUserIds: string[];
+  }): Promise<JuryCaseRow>;
+  findOpenJuryAssignment(
+    pollId: string,
+    userId: string,
+    includeSubmitted?: boolean,
+    forUpdate?: boolean,
+  ): Promise<JuryAssignment | null>;
+  listOpenJuryAssignments(userId: string): Promise<UserOpenJuryAssignment[]>;
+  insertJuryJudgment(input: {
+    caseId: string;
+    userId: string;
+    judgment: JuryJudgment;
+    submittedAt: Date;
+  }): Promise<void>;
+  listJuryJudgments(caseId: string): Promise<JuryJudgmentRow[]>;
+  completeJuryCase(
+    caseId: string,
+    outcome: JuryCaseOutcome,
+    completedAt: Date,
+    governanceEvent?: InsertPublicGovernanceEventInput,
+  ): Promise<boolean>;
+  insertPublicGovernanceEvent(input: InsertPublicGovernanceEventInput): Promise<void>;
+  withGovernanceTransaction?<T>(
+    pollId: string,
+    operation: (txRepo: PollRepository) => Promise<T>,
+    options?: { reporterId?: string },
+  ): Promise<T>;
 };
+
+type PgClientQueryable = Pool | PoolClient;
 
 export function createPgPollRepository(pool: Pool): PollRepository {
   return {
@@ -160,9 +218,28 @@ export function createPgPollRepository(pool: Pool): PollRepository {
     incrementQualityFeedbackAggregate: (pollId, feedbackTag) =>
       incrementQualityFeedbackAggregate(pool, pollId, feedbackTag),
     recordQualityFeedback: (input) => recordQualityFeedback(pool, input),
-    insertPollReport: (input) => insertPollReport(pool, input),
+    insertPollReport: (input) => insertPollReportWithClient(pool, input),
     countReporterPollReportsSince: (reporterId, since) =>
-      countReporterPollReportsSince(pool, reporterId, since),
+      countReporterPollReportsSinceWithClient(pool, reporterId, since),
+    countPollReportsForReason: (pollId, reasonCode) =>
+      countPollReportsForReasonWithClient(pool, pollId, reasonCode),
+    listJuryEligibleUserIds: (pollId, creatorId) =>
+      listJuryEligibleUserIdsWithClient(pool, pollId, creatorId),
+    verifyJuryCandidates: (pollId, creatorId, candidateIds) =>
+      verifyJuryCandidatesWithClient(pool, pollId, creatorId, candidateIds),
+    findJuryCase: (pollId, reasonCode, round) =>
+      findJuryCaseWithClient(pool, pollId, reasonCode, round),
+    createJuryCase: (input) => createJuryCase(pool, input),
+    findOpenJuryAssignment: (pollId, userId, includeSubmitted, forUpdate) =>
+      findOpenJuryAssignmentWithClient(pool, pollId, userId, includeSubmitted, forUpdate),
+    listOpenJuryAssignments: (userId) => listOpenJuryAssignmentsWithClient(pool, userId),
+    insertJuryJudgment: (input) => insertJuryJudgmentWithClient(pool, input),
+    listJuryJudgments: (caseId) => listJuryJudgmentsWithClient(pool, caseId),
+    completeJuryCase: (caseId, outcome, completedAt, governanceEvent) =>
+      completeJuryCase(pool, caseId, outcome, completedAt, governanceEvent),
+    insertPublicGovernanceEvent: (input) => insertPublicGovernanceEventOnClient(pool, input),
+    withGovernanceTransaction: (pollId, operation, options) =>
+      withGovernanceTransaction(pool, pollId, operation, options),
   };
 }
 
@@ -227,7 +304,7 @@ async function castOfficialVote(
 }
 
 async function resolveOfficialVoteOptionIdWithClient(
-  client: PoolClient,
+  client: PgClientQueryable,
   pollId: string,
   selector: OfficialVoteOptionSelector,
 ): Promise<string | null> {
@@ -249,7 +326,7 @@ async function resolveOfficialVoteOptionIdWithClient(
 }
 
 async function findUserByIdWithClient(
-  client: PoolClient,
+  client: PgClientQueryable,
   userId: string,
 ): Promise<UserRow | null> {
   const result = await client.query<UserRow>(
@@ -264,7 +341,7 @@ async function findUserByIdWithClient(
 }
 
 async function findPollEligibilityRuleWithClient(
-  client: PoolClient,
+  client: PgClientQueryable,
   pollId: string,
 ): Promise<PollEligibilityRuleRow | null> {
   const result = await client.query<PollEligibilityRuleRow>(
@@ -279,7 +356,7 @@ async function findPollEligibilityRuleWithClient(
 }
 
 async function findPollByIdWithClient(
-  client: PoolClient,
+  client: PgClientQueryable,
   pollId: string,
   forUpdate = false,
 ): Promise<PollRow | null> {
@@ -298,7 +375,7 @@ async function findPollByIdWithClient(
 }
 
 async function optionBelongsToPollWithClient(
-  client: PoolClient,
+  client: PgClientQueryable,
   pollId: string,
   optionId: string,
 ): Promise<boolean> {
@@ -312,7 +389,7 @@ async function optionBelongsToPollWithClient(
 }
 
 async function insertVoteToken(
-  client: PoolClient,
+  client: PgClientQueryable,
   userId: string,
   pollId: string,
   votedAtMinute: Date,
@@ -331,7 +408,7 @@ async function insertVoteToken(
 }
 
 async function incrementVoteCounter(
-  client: PoolClient,
+  client: PgClientQueryable,
   pollId: string,
   optionId: string,
   shardId: number,
@@ -414,8 +491,8 @@ async function recordQualityFeedback(
   }
 }
 
-async function insertPollReport(
-  pool: Pool,
+async function insertPollReportWithClient(
+  client: PgClientQueryable,
   input: {
     pollId: string;
     reporterId: string;
@@ -424,7 +501,7 @@ async function insertPollReport(
     createdAt: Date;
   },
 ): Promise<PollReportRow> {
-  const result = await pool.query<PollReportRow>(
+  const result = await client.query<PollReportRow>(
     `INSERT INTO poll_reports (
        poll_id, reporter_id, reason_code, reason_text, created_at
      )
@@ -441,12 +518,12 @@ async function insertPollReport(
   return result.rows[0]!;
 }
 
-async function countReporterPollReportsSince(
-  pool: Pool,
+async function countReporterPollReportsSinceWithClient(
+  client: PgClientQueryable,
   reporterId: string,
   since: Date,
 ): Promise<number> {
-  const result = await pool.query<{ report_count: string }>(
+  const result = await client.query<{ report_count: string }>(
     `SELECT COUNT(*)::text AS report_count
      FROM poll_reports
      WHERE reporter_id = $1
@@ -455,6 +532,487 @@ async function countReporterPollReportsSince(
   );
   return Number(result.rows[0]?.report_count ?? 0);
 }
+
+async function countPollReportsForReasonWithClient(
+  client: PgClientQueryable,
+  pollId: string,
+  reasonCode: PollReportReasonCode,
+): Promise<number> {
+  const result = await client.query<{ report_count: string }>(
+    `SELECT COUNT(*)::text AS report_count
+     FROM poll_reports
+     WHERE poll_id = $1
+       AND reason_code = $2`,
+    [pollId, reasonCode],
+  );
+  return Number(result.rows[0]?.report_count ?? 0);
+}
+
+async function listJuryEligibleUserIdsWithClient(
+  client: PgClientQueryable,
+  pollId: string,
+  creatorId: string,
+): Promise<string[]> {
+  const result = await client.query<{ id: string }>(
+    `SELECT u.id
+       FROM users u
+      WHERE u.status = 'active'
+        AND u.birth_year_month IS NOT NULL
+        AND NULLIF(BTRIM(u.residential_region), '') IS NOT NULL
+        AND u.id <> $2
+        AND NOT EXISTS (
+          SELECT 1 FROM poll_reports r
+           WHERE r.poll_id = $1 AND r.reporter_id = u.id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM poll_vote_tokens t
+           WHERE t.poll_id = $1 AND t.user_id = u.id
+        )
+        AND NOT EXISTS (
+          SELECT 1
+            FROM poll_jury_seats s
+            INNER JOIN poll_jury_cases c ON c.id = s.case_id
+           WHERE c.poll_id = $1 AND s.user_id = u.id
+        )`,
+    [pollId, creatorId],
+  );
+  return result.rows.map((row) => row.id);
+}
+
+export async function verifyJuryCandidatesWithClient(
+  client: PgClientQueryable,
+  pollId: string,
+  creatorId: string,
+  candidateIds: string[],
+): Promise<string[]> {
+  if (candidateIds.length === 0) {
+    return [];
+  }
+  const result = await client.query<{ id: string }>(
+    `SELECT u.id
+       FROM users u
+      WHERE u.id = ANY($1::uuid[])
+        AND u.status = 'active'
+        AND u.birth_year_month IS NOT NULL
+        AND NULLIF(BTRIM(u.residential_region), '') IS NOT NULL
+        AND u.id <> $2::uuid
+        AND NOT EXISTS (
+          SELECT 1 FROM poll_reports r
+           WHERE r.poll_id = $3::uuid AND r.reporter_id = u.id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM poll_vote_tokens t
+           WHERE t.poll_id = $3::uuid AND t.user_id = u.id
+        )
+        AND NOT EXISTS (
+          SELECT 1
+            FROM poll_jury_seats s
+            INNER JOIN poll_jury_cases c ON c.id = s.case_id
+           WHERE c.poll_id = $3::uuid AND s.user_id = u.id
+        )
+      ORDER BY u.id ASC
+      FOR SHARE`,
+    [candidateIds, creatorId, pollId],
+  );
+  return result.rows.map((row) => row.id);
+}
+
+function mapJuryCaseRow(row: {
+  id: string;
+  poll_id: string;
+  reason_code: PollReportReasonCode;
+  round: number;
+  status: JuryCaseRow['status'];
+  outcome: JuryCaseOutcome | null;
+  opened_at: Date;
+  completed_at: Date | null;
+}): JuryCaseRow {
+  return {
+    id: row.id,
+    poll_id: row.poll_id,
+    reason_code: row.reason_code,
+    round: row.round === 2 ? 2 : 1,
+    status: row.status,
+    outcome: row.outcome,
+    opened_at: row.opened_at,
+    completed_at: row.completed_at,
+  };
+}
+
+async function findJuryCaseWithClient(
+  client: PgClientQueryable,
+  pollId: string,
+  reasonCode: PollReportReasonCode,
+  round: number,
+): Promise<JuryCaseRow | null> {
+  const result = await client.query<Parameters<typeof mapJuryCaseRow>[0]>(
+    `SELECT id, poll_id, reason_code, round, status, outcome, opened_at, completed_at
+       FROM poll_jury_cases
+      WHERE poll_id = $1
+        AND reason_code = $2
+        AND round = $3`,
+    [pollId, reasonCode, round],
+  );
+  const row = result.rows[0];
+  return row ? mapJuryCaseRow(row) : null;
+}
+
+export async function createJuryCaseOnClient(
+  client: PgClientQueryable,
+  input: {
+    pollId: string;
+    reasonCode: PollReportReasonCode;
+    round: number;
+    openedAt: Date;
+    seatUserIds: string[];
+  },
+): Promise<JuryCaseRow> {
+  const uniqueSeatUserIds = Array.from(new Set(input.seatUserIds));
+  if (uniqueSeatUserIds.length !== 7) {
+    throw new JurySeatVerificationError('Jury case requires exactly 7 distinct candidate user IDs');
+  }
+
+  const result = await client.query<
+    Parameters<typeof mapJuryCaseRow>[0] & { verified_candidate_count: number }
+  >(
+    `WITH verified_candidates AS (
+       SELECT u.id
+         FROM users u
+        WHERE u.id = ANY($1::uuid[])
+          AND u.status = 'active'
+          AND u.birth_year_month IS NOT NULL
+          AND NULLIF(BTRIM(u.residential_region), '') IS NOT NULL
+          AND u.id <> (SELECT creator_id FROM polls WHERE id = $2::uuid)
+          AND NOT EXISTS (
+            SELECT 1 FROM poll_reports r
+             WHERE r.poll_id = $2::uuid AND r.reporter_id = u.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM poll_vote_tokens t
+             WHERE t.poll_id = $2::uuid AND t.user_id = u.id
+          )
+          AND NOT EXISTS (
+            SELECT 1
+              FROM poll_jury_seats s
+              INNER JOIN poll_jury_cases c ON c.id = s.case_id
+             WHERE c.poll_id = $2::uuid AND s.user_id = u.id
+          )
+        ORDER BY u.id ASC
+        FOR SHARE
+     ),
+     candidate_count AS (
+       SELECT COUNT(*)::int AS cnt FROM verified_candidates
+     ),
+     inserted_case AS (
+       INSERT INTO poll_jury_cases (
+         poll_id, reason_code, round, status, opened_at
+       )
+       SELECT $2, $3, $4, 'open', $5
+        WHERE (SELECT cnt FROM candidate_count) = 7
+       ON CONFLICT (poll_id, reason_code, round) DO NOTHING
+       RETURNING id, poll_id, reason_code, round, status, outcome, opened_at, completed_at
+     ),
+     inserted_seats AS (
+       INSERT INTO poll_jury_seats (case_id, user_id, assigned_at)
+       SELECT ic.id, vc.id, $5
+         FROM inserted_case ic
+        CROSS JOIN verified_candidates vc
+       RETURNING case_id, user_id
+     )
+     SELECT ic.id, ic.poll_id, ic.reason_code, ic.round, ic.status, ic.outcome, ic.opened_at, ic.completed_at,
+            (SELECT cnt FROM candidate_count) AS verified_candidate_count
+       FROM inserted_case ic`,
+    [input.seatUserIds, input.pollId, input.reasonCode, input.round, input.openedAt],
+  );
+
+  const row = result.rows[0];
+  if (row) {
+    return mapJuryCaseRow(row);
+  }
+
+  const existing = await findJuryCaseWithClient(client, input.pollId, input.reasonCode, input.round);
+  if (existing) {
+    return existing;
+  }
+
+  throw new JurySeatVerificationError('Jury candidate verification failed during seat creation');
+}
+
+async function createJuryCase(
+  pool: Pool,
+  input: {
+    pollId: string;
+    reasonCode: PollReportReasonCode;
+    round: number;
+    openedAt: Date;
+    seatUserIds: string[];
+  },
+): Promise<JuryCaseRow> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const row = await createJuryCaseOnClient(client, input);
+    await client.query('COMMIT');
+    return row;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function listOpenJuryAssignmentsWithClient(
+  client: PgClientQueryable,
+  userId: string,
+): Promise<UserOpenJuryAssignment[]> {
+  const result = await client.query<{ poll_id: string; title: string; reason_code: PollReportReasonCode }>(
+    `WITH ranked_cases AS (
+       SELECT c.poll_id,
+              p.title,
+              c.reason_code,
+              c.opened_at,
+              c.id AS case_id,
+              ROW_NUMBER() OVER (
+                PARTITION BY c.poll_id
+                ORDER BY c.opened_at ASC, c.id ASC
+              ) AS rn
+         FROM poll_jury_cases c
+        INNER JOIN poll_jury_seats s ON s.case_id = c.id
+        INNER JOIN polls p ON p.id = c.poll_id
+        WHERE s.user_id = $1
+          AND c.status = 'open'
+          AND p.status IN ('active', 'closed')
+          AND NOT EXISTS (
+            SELECT 1 FROM poll_jury_judgments j
+             WHERE j.case_id = c.id AND j.user_id = $1
+          )
+     )
+     SELECT poll_id,
+            title,
+            reason_code
+       FROM ranked_cases
+      WHERE rn = 1
+      ORDER BY opened_at ASC, case_id ASC`,
+    [userId],
+  );
+  return result.rows.map((row) => ({
+    poll_id: row.poll_id,
+    title: row.title,
+    reason_code: row.reason_code,
+  }));
+}
+
+async function findOpenJuryAssignmentWithClient(
+  client: PgClientQueryable,
+  pollId: string,
+  userId: string,
+  includeSubmitted = false,
+  forUpdate = false,
+): Promise<JuryAssignment | null> {
+  const lockClause = forUpdate ? ' FOR UPDATE OF c' : '';
+  const result = await client.query<JuryAssignment>(
+    `SELECT c.id AS case_id,
+            c.poll_id,
+            c.reason_code,
+            c.round
+       FROM poll_jury_cases c
+       INNER JOIN poll_jury_seats s ON s.case_id = c.id
+      WHERE c.poll_id = $1
+        AND s.user_id = $2
+        AND c.status = 'open'
+        AND (
+          $3::boolean
+          OR NOT EXISTS (
+            SELECT 1 FROM poll_jury_judgments j
+             WHERE j.case_id = c.id AND j.user_id = $2
+          )
+        )
+      ORDER BY c.opened_at ASC, c.id ASC
+      LIMIT 1${lockClause}`,
+    [pollId, userId, includeSubmitted],
+  );
+  const row = result.rows[0];
+  if (!row) {
+    return null;
+  }
+  return {
+    case_id: row.case_id,
+    poll_id: row.poll_id,
+    reason_code: row.reason_code,
+    round: row.round === 2 ? 2 : 1,
+  };
+}
+
+async function insertJuryJudgmentWithClient(
+  client: PgClientQueryable,
+  input: {
+    caseId: string;
+    userId: string;
+    judgment: JuryJudgment;
+    submittedAt: Date;
+  },
+): Promise<void> {
+  // Keep the active check locked through the judgment and any jury case updates.
+  const result = await client.query(
+    `INSERT INTO poll_jury_judgments (case_id, user_id, judgment, submitted_at)
+     SELECT $1, id, $3, $4
+       FROM users
+      WHERE id = $2 AND status = 'active'
+      FOR SHARE`,
+    [input.caseId, input.userId, input.judgment, input.submittedAt],
+  );
+  if (result.rowCount === 0) {
+    throw new PollForbiddenError('Active user is required');
+  }
+}
+
+async function listJuryJudgmentsWithClient(
+  client: PgClientQueryable,
+  caseId: string,
+): Promise<JuryJudgmentRow[]> {
+  const result = await client.query<JuryJudgmentRow>(
+    `SELECT case_id, user_id, judgment, submitted_at
+       FROM poll_jury_judgments
+      WHERE case_id = $1`,
+    [caseId],
+  );
+  return result.rows;
+}
+
+export async function insertPublicGovernanceEventOnClient(
+  client: PgClientQueryable,
+  input: InsertPublicGovernanceEventInput,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO public_governance_events (
+       poll_id, rule_code, action_code, is_emergency, occurred_at
+     )
+     VALUES ($1, $2, $3, $4, $5)`,
+    [
+      input.pollId,
+      input.ruleCode,
+      input.actionCode,
+      input.isEmergency,
+      input.occurredAt,
+    ],
+  );
+}
+
+export async function completeJuryCaseOnClient(
+  client: PgClientQueryable,
+  caseId: string,
+  outcome: JuryCaseOutcome,
+  completedAt: Date,
+  governanceEvent?: InsertPublicGovernanceEventInput,
+): Promise<boolean> {
+  const updated = await client.query<{ id: string }>(
+    `UPDATE poll_jury_cases
+        SET status = 'completed',
+            outcome = $2,
+            completed_at = $3
+      WHERE id = $1
+        AND status = 'open'
+    RETURNING id`,
+    [caseId, outcome, completedAt],
+  );
+  if ((updated.rowCount ?? 0) === 0) {
+    return false;
+  }
+  if (governanceEvent) {
+    await insertPublicGovernanceEventOnClient(client, governanceEvent);
+  }
+  return true;
+}
+
+async function completeJuryCase(
+  pool: Pool,
+  caseId: string,
+  outcome: JuryCaseOutcome,
+  completedAt: Date,
+  governanceEvent?: InsertPublicGovernanceEventInput,
+): Promise<boolean> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const ok = await completeJuryCaseOnClient(client, caseId, outcome, completedAt, governanceEvent);
+    await client.query('COMMIT');
+    return ok;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function withGovernanceTransaction<T>(
+  pool: Pool,
+  pollId: string,
+  operation: (txRepo: PollRepository) => Promise<T>,
+  options?: { reporterId?: string },
+): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SET LOCAL lock_timeout = '2000ms'");
+    await client.query("SET LOCAL statement_timeout = '3000ms'");
+    if (options?.reporterId) {
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtext('www_poll_report_quota'), hashtext($1::text))",
+        [options.reporterId],
+      );
+    }
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('www_poll_jury'), hashtext($1::text))",
+      [pollId],
+    );
+    const baseRepo = createPgPollRepository(pool);
+    const txRepo = createPgGovernanceTxRepository(client, baseRepo);
+    const result = await operation(txRepo);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {}
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export function createPgGovernanceTxRepository(
+  client: PgClientQueryable,
+  baseRepo: PollRepository,
+): PollRepository {
+  return {
+    ...baseRepo,
+    insertPollReport: (input) => insertPollReportWithClient(client, input),
+    countReporterPollReportsSince: (reporterId, since) =>
+      countReporterPollReportsSinceWithClient(client, reporterId, since),
+    countPollReportsForReason: (pollId, reasonCode) =>
+      countPollReportsForReasonWithClient(client, pollId, reasonCode),
+    listJuryEligibleUserIds: (pollId, creatorId) =>
+      listJuryEligibleUserIdsWithClient(client, pollId, creatorId),
+    verifyJuryCandidates: (pollId, creatorId, candidateIds) =>
+      verifyJuryCandidatesWithClient(client, pollId, creatorId, candidateIds),
+    findJuryCase: (pollId, reasonCode, round) =>
+      findJuryCaseWithClient(client, pollId, reasonCode, round),
+    createJuryCase: (input) => createJuryCaseOnClient(client, input),
+    findOpenJuryAssignment: (pollId, userId, includeSubmitted, forUpdate) =>
+      findOpenJuryAssignmentWithClient(client, pollId, userId, includeSubmitted, forUpdate),
+    listOpenJuryAssignments: (userId) => listOpenJuryAssignmentsWithClient(client, userId),
+    insertJuryJudgment: (input) => insertJuryJudgmentWithClient(client, input),
+    listJuryJudgments: (caseId) => listJuryJudgmentsWithClient(client, caseId),
+    completeJuryCase: (caseId, outcome, completedAt, governanceEvent) =>
+      completeJuryCaseOnClient(client, caseId, outcome, completedAt, governanceEvent),
+    insertPublicGovernanceEvent: (input) => insertPublicGovernanceEventOnClient(client, input),
+    withGovernanceTransaction: (_pollId, operation) =>
+      operation(createPgGovernanceTxRepository(client, baseRepo)),
+  };
+}
+
 
 async function listQualityFeedbackAggregatesByPollId(
   pool: Pool,
@@ -502,12 +1060,13 @@ async function updateUserProfile(
   userId: string,
   input: UpdateUserProfileInput,
 ): Promise<UserRow | null> {
+  const birthDate = input.birth_year_month?.toISOString().slice(0, 10) ?? null;
   const result = await pool.query<UserRow>(
     `UPDATE users
      SET birth_year_month = $2,
          residential_region = $3,
          trust_level = CASE
-           WHEN $2 IS NOT NULL AND $3 IS NOT NULL AND btrim($3) <> '' THEN 'official'
+           WHEN $2::date IS NOT NULL AND $3::text IS NOT NULL AND btrim($3) <> '' THEN 'official'
            ELSE 'low'
          END,
          updated_at = now()
@@ -516,7 +1075,7 @@ async function updateUserProfile(
        id, display_name, trust_level, status,
        birth_year_month, residential_region,
        created_at, updated_at`,
-    [userId, input.birth_year_month, input.residential_region],
+    [userId, birthDate, input.residential_region],
   );
   return result.rows[0] ?? null;
 }
@@ -575,7 +1134,7 @@ async function createRegisteredUser(
     [
       input.userId,
       input.displayName,
-      input.birthYearMonth,
+      input.birthYearMonth.toISOString().slice(0, 10),
       input.residentialRegion,
     ],
   );
@@ -602,7 +1161,7 @@ async function createPollWithOptions(
 }
 
 async function insertPoll(
-  client: PoolClient,
+  client: PgClientQueryable,
   input: CreatePollInput,
 ): Promise<PollRow> {
   const status: PollStatus = input.publish ? 'active' : 'draft';
@@ -633,7 +1192,7 @@ async function insertPoll(
 }
 
 async function insertOptions(
-  client: PoolClient,
+  client: PgClientQueryable,
   pollId: string,
   options: string[],
 ): Promise<void> {
@@ -875,6 +1434,29 @@ async function cancelPoll(
       throw new PollAlreadyCancelledError();
     }
     assertLifecycleState(poll, 'collecting');
+    const nowResult = await client.query<{ now: Date }>(
+      `SELECT clock_timestamp() AS now`,
+    );
+    const now = nowResult.rows[0]!.now;
+    const publishedAt = poll.published_at;
+    if (
+      publishedAt === null ||
+      publishedAt.getTime() > now.getTime() ||
+      now.getTime() > publishedAt.getTime() + 10 * 60 * 1000
+    ) {
+      throw new PollLifecycleConflictError();
+    }
+    const vote = await client.query<{ has_official_vote: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1
+           FROM poll_vote_tokens
+          WHERE poll_id = $1
+       ) AS has_official_vote`,
+      [pollId],
+    );
+    if (vote.rows[0]!.has_official_vote) {
+      throw new PollLifecycleConflictError();
+    }
     await client.query(
       `UPDATE polls
        SET public_lifecycle_state = 'cancelled',
@@ -1059,7 +1641,7 @@ async function getTransactionNow(client: PoolClient): Promise<Date> {
 }
 
 async function requirePollByIdWithClient(
-  client: PoolClient,
+  client: PgClientQueryable,
   pollId: string,
 ): Promise<PollRow> {
   return (await findPollByIdWithClient(client, pollId)) ?? missingPoll();

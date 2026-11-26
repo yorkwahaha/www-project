@@ -4,6 +4,7 @@ import {
   CorrectionConflictError,
   CorrectionPollNotEligibleError,
   CorrectionPollNotFoundError,
+  CorrectionScoreUnavailableError,
   CorrectionValidationError,
 } from '../../src/admin/errors.js';
 import { createCorrectionService } from '../../src/admin/correction-service.js';
@@ -162,7 +163,7 @@ describe('CorrectionService.createCorrectionRequest', () => {
     expect(stored.correction_target_id).toBeNull();
   });
 
-  it('creates description correction with DB original and null target id', async () => {
+  it('creates description correction', async () => {
     const repository = setupRepository();
     const service = createCorrectionService(repository, { now: () => submittedAt });
 
@@ -170,16 +171,33 @@ describe('CorrectionService.createCorrectionRequest', () => {
       adminUserId: adminId,
       pollId,
       correctionTargetField: 'description',
-      proposedText: 'Original descrption',
-      reason: 'Typo',
+      proposedText: 'Original descripton',
+      reason: 'Typo in description',
     });
 
     const stored = repository.correctionRequests.get(result.request_id)!;
     expect(stored.original_text).toBe('Original description');
+    expect(stored.proposed_text).toBe('Original descripton');
     expect(stored.correction_target_id).toBeNull();
   });
 
-  it('rejects title or description with correctionTargetId', async () => {
+  it('rejects option_text correction (blocked)', async () => {
+    const repository = setupRepository();
+    const service = createCorrectionService(repository, { now: () => submittedAt });
+
+    await expect(
+      service.createCorrectionRequest({
+        adminUserId: adminId,
+        pollId,
+        correctionTargetField: 'option_text',
+        correctionTargetId: optionAId,
+        proposedText: 'Option A fixed',
+        reason: 'Typo in option',
+      }),
+    ).rejects.toThrow('option text corrections are not allowed');
+  });
+
+  it('rejects empty proposed text', async () => {
     const repository = setupRepository();
     const service = createCorrectionService(repository, { now: () => submittedAt });
 
@@ -188,14 +206,13 @@ describe('CorrectionService.createCorrectionRequest', () => {
         adminUserId: adminId,
         pollId,
         correctionTargetField: 'title',
-        correctionTargetId: optionAId,
-        proposedText: 'Revised',
-        reason: 'Typo',
+        proposedText: '   ',
+        reason: 'Empty typo',
       }),
     ).rejects.toBeInstanceOf(CorrectionValidationError);
   });
 
-  it('rejects option_text without correctionTargetId', async () => {
+  it('rejects identical proposed text', async () => {
     const repository = setupRepository();
     const service = createCorrectionService(repository, { now: () => submittedAt });
 
@@ -203,55 +220,26 @@ describe('CorrectionService.createCorrectionRequest', () => {
       service.createCorrectionRequest({
         adminUserId: adminId,
         pollId,
-        correctionTargetField: 'option_text',
-        proposedText: 'Option A lable',
-        reason: 'Typo',
+        correctionTargetField: 'title',
+        proposedText: 'Original Title',
+        reason: 'No change',
       }),
     ).rejects.toBeInstanceOf(CorrectionValidationError);
   });
 
-  it('rejects option_text target from another poll', async () => {
+  it('rejects whitespace-only difference in proposed text', async () => {
     const repository = setupRepository();
-    const otherPoll = basePoll({ id: otherPollId });
-    repository.setPoll(otherPoll);
-    repository.setOptions(otherPollId, [
-      {
-        ...pollOptions()[0]!,
-        id: '88888888-8888-4888-8888-888888888888',
-        poll_id: otherPollId,
-        option_text: 'Other poll option',
-      },
-    ]);
     const service = createCorrectionService(repository, { now: () => submittedAt });
 
     await expect(
       service.createCorrectionRequest({
         adminUserId: adminId,
         pollId,
-        correctionTargetField: 'option_text',
-        correctionTargetId: '88888888-8888-4888-8888-888888888888',
-        proposedText: 'Other poll option',
-        reason: 'Typo',
+        correctionTargetField: 'title',
+        proposedText: '  Original   Title  ',
+        reason: 'Whitespace only',
       }),
     ).rejects.toBeInstanceOf(CorrectionValidationError);
-  });
-
-  it('creates option_text correction with DB option text', async () => {
-    const repository = setupRepository();
-    const service = createCorrectionService(repository, { now: () => submittedAt });
-
-    const result = await service.createCorrectionRequest({
-      adminUserId: adminId,
-      pollId,
-      correctionTargetField: 'option_text',
-      correctionTargetId: optionAId,
-      proposedText: 'Option A lable',
-      reason: 'Label typo',
-    });
-
-    const stored = repository.correctionRequests.get(result.request_id)!;
-    expect(stored.original_text).toBe('Option A label');
-    expect(stored.correction_target_id).toBe(optionAId);
   });
 
   it('rejects empty reason', async () => {
@@ -263,29 +251,60 @@ describe('CorrectionService.createCorrectionRequest', () => {
         adminUserId: adminId,
         pollId,
         correctionTargetField: 'title',
-        proposedText: 'Revised Title',
+        proposedText: 'Original Titel',
         reason: '   ',
       }),
     ).rejects.toBeInstanceOf(CorrectionValidationError);
   });
 
-  it('leaves poll status unchanged', async () => {
-    const poll = basePoll({ status: 'active' });
-    const repository = setupRepository(poll);
+  it('rejects reason exceeding 2000 chars', async () => {
+    const repository = setupRepository();
     const service = createCorrectionService(repository, { now: () => submittedAt });
 
-    await service.createCorrectionRequest({
-      adminUserId: adminId,
-      pollId,
-      correctionTargetField: 'title',
-      proposedText: 'Revised Title',
-      reason: 'Typo',
-    });
-
-    expect(repository.polls.get(pollId)!.status).toBe('active');
+    await expect(
+      service.createCorrectionRequest({
+        adminUserId: adminId,
+        pollId,
+        correctionTargetField: 'title',
+        proposedText: 'Original Titel',
+        reason: 'x'.repeat(2001),
+      }),
+    ).rejects.toBeInstanceOf(CorrectionValidationError);
   });
 
-  it('allows closed poll corrections', async () => {
+  it('rejects correctionTargetId on title correction', async () => {
+    const repository = setupRepository();
+    const service = createCorrectionService(repository, { now: () => submittedAt });
+
+    await expect(
+      service.createCorrectionRequest({
+        adminUserId: adminId,
+        pollId,
+        correctionTargetField: 'title',
+        correctionTargetId: optionAId,
+        proposedText: 'Original Titel',
+        reason: 'Typo',
+      }),
+    ).rejects.toBeInstanceOf(CorrectionValidationError);
+  });
+
+  it('rejects correctionTargetId on description correction', async () => {
+    const repository = setupRepository();
+    const service = createCorrectionService(repository, { now: () => submittedAt });
+
+    await expect(
+      service.createCorrectionRequest({
+        adminUserId: adminId,
+        pollId,
+        correctionTargetField: 'description',
+        correctionTargetId: optionAId,
+        proposedText: 'Original descripton',
+        reason: 'Typo',
+      }),
+    ).rejects.toBeInstanceOf(CorrectionValidationError);
+  });
+
+  it('allows correction on closed poll', async () => {
     const repository = setupRepository(basePoll({ status: 'closed' }));
     const service = createCorrectionService(repository, { now: () => submittedAt });
 
@@ -333,5 +352,109 @@ describe('CorrectionService.createCorrectionRequest', () => {
     expect(repository.correctionLogs).toHaveLength(0);
     expect(repository.publicNotices).toHaveLength(0);
     expect(repository.correctionRequests.size).toBe(1);
+  });
+
+  describe('D1 Spread Score calculation at submission', () => {
+    it('sets spread_score_at_submit = 0 when official vote counter is 0 or uninitialized', async () => {
+      const repository = setupRepository();
+      // No counters set -> valid 0
+      const service = createCorrectionService(repository, { now: () => submittedAt });
+
+      const result = await service.createCorrectionRequest({
+        adminUserId: adminId,
+        pollId,
+        correctionTargetField: 'title',
+        proposedText: 'Original Titel',
+        reason: 'Typo',
+      });
+
+      expect(result.spread_score_at_submit).toBe(0);
+      expect(result.requires_dual_admin).toBe(true);
+    });
+
+    it('sets spread_score_at_submit = 50 when official vote counter is 50', async () => {
+      const repository = setupRepository();
+      repository.setOfficialVoteCount(pollId, 50);
+      const service = createCorrectionService(repository, { now: () => submittedAt });
+
+      const result = await service.createCorrectionRequest({
+        adminUserId: adminId,
+        pollId,
+        correctionTargetField: 'title',
+        proposedText: 'Original Titel',
+        reason: 'Typo',
+      });
+
+      expect(result.spread_score_at_submit).toBe(50);
+      expect(result.requires_dual_admin).toBe(true);
+    });
+
+    it('sets spread_score_at_submit = 100 when official vote counter is 100 (high_spread threshold)', async () => {
+      const repository = setupRepository();
+      repository.setOfficialVoteCount(pollId, 100);
+      const service = createCorrectionService(repository, { now: () => submittedAt });
+
+      const result = await service.createCorrectionRequest({
+        adminUserId: adminId,
+        pollId,
+        correctionTargetField: 'title',
+        proposedText: 'Original Titel',
+        reason: 'Typo',
+      });
+
+      expect(result.spread_score_at_submit).toBe(100);
+      expect(result.requires_dual_admin).toBe(true);
+    });
+
+    it('caps spread_score_at_submit = 100 when official vote counter exceeds 100 (e.g. 500)', async () => {
+      const repository = setupRepository();
+      repository.setOfficialVoteCount(pollId, 500);
+      const service = createCorrectionService(repository, { now: () => submittedAt });
+
+      const result = await service.createCorrectionRequest({
+        adminUserId: adminId,
+        pollId,
+        correctionTargetField: 'title',
+        proposedText: 'Original Titel',
+        reason: 'Typo',
+      });
+
+      expect(result.spread_score_at_submit).toBe(100);
+      expect(result.requires_dual_admin).toBe(true);
+    });
+
+    it('handles large BigInt counter safely without precision loss', async () => {
+      const repository = setupRepository();
+      repository.setOfficialVoteCount(pollId, 9007199254740992n + 500n);
+      const service = createCorrectionService(repository, { now: () => submittedAt });
+
+      const result = await service.createCorrectionRequest({
+        adminUserId: adminId,
+        pollId,
+        correctionTargetField: 'title',
+        proposedText: 'Original Titel',
+        reason: 'Typo',
+      });
+
+      expect(result.spread_score_at_submit).toBe(100);
+    });
+
+    it('fails closed and rolls back without creating request when counter contains NULL', async () => {
+      const repository = setupRepository();
+      repository.setOfficialVoteCount(pollId, null);
+      const service = createCorrectionService(repository, { now: () => submittedAt });
+
+      await expect(
+        service.createCorrectionRequest({
+          adminUserId: adminId,
+          pollId,
+          correctionTargetField: 'title',
+          proposedText: 'Original Titel',
+          reason: 'Typo',
+        }),
+      ).rejects.toBeInstanceOf(CorrectionScoreUnavailableError);
+
+      expect(repository.correctionRequests.size).toBe(0);
+    });
   });
 });

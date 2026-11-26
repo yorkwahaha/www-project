@@ -2,6 +2,7 @@ import { CorrectionValidationError } from './errors.js';
 import type { CorrectionRepository } from './correction-repository.js';
 import {
   assertNonEmptyReason,
+  assertOptionTextCorrectionBlocked,
   assertTypoOnlyProposedChange,
   assertValidCorrectionTargetId,
 } from './typo-guard.js';
@@ -29,6 +30,7 @@ export async function prepareCorrectionRequestFields(
   input: CreateCorrectionRequestInput,
   poll: { id: string; title: string; description: string },
 ): Promise<PreparedCorrectionRequestFields> {
+  assertOptionTextCorrectionBlocked(input.correctionTargetField);
   assertValidCorrectionTargetId(input.correctionTargetField, input.correctionTargetId);
 
   const correctionTargetId = resolveCorrectionTargetId(

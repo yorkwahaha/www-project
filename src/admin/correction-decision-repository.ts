@@ -175,6 +175,9 @@ async function submitCorrectionDecisionOnClient(
   if (request.status !== 'pending') {
     throw new CorrectionRequestNotPendingError();
   }
+  if (request.requester_admin_id === params.adminId) {
+    throw new ProposerCannotApproveError();
+  }
   if (params.submittedAt.getTime() > request.valid_until.getTime()) {
     await client.query(
       `UPDATE poll_correction_requests
@@ -190,13 +193,6 @@ async function submitCorrectionDecisionOnClient(
     await client.query('COMMIT');
     throw new CorrectionExpiredError('Correction request has expired', true);
   }
-  if (
-    request.requester_admin_id === params.adminId &&
-    params.decision === 'approve'
-  ) {
-    throw new ProposerCannotApproveError();
-  }
-
   const existing = await client.query<{ id: string }>(
     `SELECT id FROM admin_decision_logs
      WHERE target_type = $1 AND target_id = $2 AND admin_id = $3`,
@@ -233,7 +229,18 @@ async function submitCorrectionDecisionOnClient(
     ],
   );
 
-  const nextStatus = await resolveNextRequestStatus(client, params.requestId, params.decision);
+  const nextStatus = await resolveNextRequestStatus(
+    client,
+    params.requestId,
+    request.requester_admin_id,
+  );
+  if (nextStatus === 'pending') {
+    return {
+      decision: { ...inserted.rows[0]!, metadata_json: {} },
+      request,
+    };
+  }
+
   const updated = await client.query<CorrectionRequestRow>(
     `UPDATE poll_correction_requests
      SET status = $2, updated_at = $3
@@ -263,19 +270,26 @@ async function submitCorrectionDecisionOnClient(
 async function resolveNextRequestStatus(
   client: PoolClient,
   requestId: string,
-  decision: AdminDecisionValue,
+  requesterAdminId: string,
 ): Promise<CorrectionRequestRow['status']> {
-  if (decision === 'reject') {
-    return 'rejected';
-  }
-  const approvals = await client.query<{ count: string }>(
-    `SELECT COUNT(*)::text AS count
+  const counts = await client.query<{
+    total: number;
+    approve_count: number;
+  }>(
+    `SELECT
+       COUNT(*) FILTER (WHERE admin_id <> $3)::int AS total,
+       COUNT(*) FILTER (
+         WHERE decision = 'approve' AND admin_id <> $3
+       )::int AS approve_count
      FROM admin_decision_logs
      WHERE target_type = $1
-       AND target_id = $2
-       AND decision = 'approve'`,
-    [POLL_CORRECTION_REQUEST_TARGET_TYPE, requestId],
+       AND target_id = $2`,
+    [POLL_CORRECTION_REQUEST_TARGET_TYPE, requestId, requesterAdminId],
   );
-  const approveCount = Number(approvals.rows[0]?.count ?? 0);
-  return approveCount >= 2 ? 'approved' : 'pending';
+  const total = counts.rows[0]?.total ?? 0;
+  const approveCount = counts.rows[0]?.approve_count ?? 0;
+  if (total < 2) {
+    return 'pending';
+  }
+  return approveCount >= 2 ? 'approved' : 'rejected';
 }

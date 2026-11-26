@@ -6,6 +6,13 @@ import type {
   PollEligibilityRuleRow,
   QualityFeedbackAggregateRow,
   PollReportRow,
+  InsertPublicGovernanceEventInput,
+  JuryAssignment,
+  UserOpenJuryAssignment,
+  JuryCaseOutcome,
+  JuryCaseRow,
+  JuryJudgment,
+  JuryJudgmentRow,
   PollReferenceAnswerTokenRow,
   PollRow,
   PollStatus,
@@ -23,6 +30,7 @@ import {
   PollNotFoundError,
   PollValidationError,
   QualityFeedbackNotVotedError,
+  JurySeatVerificationError,
 } from './errors.js';
 import {
   INVALID_OFFICIAL_VOTE_OPTION_MESSAGE,
@@ -42,7 +50,7 @@ const TEST_OFFICIAL_BIRTH_YEAR_MONTH = new Date('1990-01-01T00:00:00.000Z');
 const TEST_OFFICIAL_RESIDENTIAL_REGION = 'TW-TPE';
 
 /** In-memory repository for unit tests (no PostgreSQL required). */
-export function createInMemoryPollRepository(): PollRepository & {
+export type InMemoryPollRepository = PollRepository & {
   readonly polls: Map<string, PollRow>;
   readonly options: Map<string, PollOptionRow[]>;
   readonly referenceAnswerTokens: Map<string, PollReferenceAnswerTokenRow>;
@@ -52,6 +60,10 @@ export function createInMemoryPollRepository(): PollRepository & {
   readonly pollReports: Map<string, PollReportRow>;
   readonly voteTokens: Map<string, PollVoteTokenRow>;
   readonly voteCounters: Map<string, PollOptionVoteCounterRow>;
+  readonly juryCases: Map<string, JuryCaseRow>;
+  readonly jurySeats: Map<string, { case_id: string; user_id: string; assigned_at: Date }>;
+  readonly juryJudgments: Map<string, JuryJudgmentRow>;
+  readonly publicGovernanceEvents: InsertPublicGovernanceEventInput[];
   setUserTrustLevel(userId: string, trustLevel: TrustLevel): void;
   setUserProfile(
     userId: string,
@@ -61,7 +73,9 @@ export function createInMemoryPollRepository(): PollRepository & {
   setPollEligibilityRule(rule: PollEligibilityRuleRow): void;
   failNextVoteTokenInsert(): void;
   failNextVoteCounterIncrement(): void;
-} {
+};
+
+export function createInMemoryPollRepository(): InMemoryPollRepository {
   const users = new Map<string, UserRow>();
   const polls = new Map<string, PollRow>();
   const options = new Map<string, PollOptionRow[]>();
@@ -75,10 +89,46 @@ export function createInMemoryPollRepository(): PollRepository & {
   const pollReports = new Map<string, PollReportRow>();
   const voteTokens = new Map<string, PollVoteTokenRow>();
   const voteCounters = new Map<string, PollOptionVoteCounterRow>();
+  const juryCases = new Map<string, JuryCaseRow>();
+  const jurySeats = new Map<string, { case_id: string; user_id: string; assigned_at: Date }>();
+  const juryJudgments = new Map<string, JuryJudgmentRow>();
+  const publicGovernanceEvents: InsertPublicGovernanceEventInput[] = [];
   let failVoteTokenInsert = false;
   let failVoteCounterIncrement = false;
+  const pollGovernanceLocks = new Map<string, Promise<void>>();
+  const reporterQuotaLocks = new Map<string, Promise<void>>();
 
-  return {
+  async function withReporterQuotaLock<T>(reporterId: string, fn: () => Promise<T>): Promise<T> {
+    const previous = reporterQuotaLocks.get(reporterId) ?? Promise.resolve();
+    let releaseLock: () => void = () => {};
+    const lockPromise = new Promise<void>((resolve) => {
+      releaseLock = resolve;
+    });
+    reporterQuotaLocks.set(reporterId, previous.then(() => lockPromise, () => lockPromise));
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      releaseLock();
+    }
+  }
+
+  async function withPollGovernanceLock<T>(pollId: string, fn: () => Promise<T>): Promise<T> {
+    const previous = pollGovernanceLocks.get(pollId) ?? Promise.resolve();
+    let releaseLock: () => void = () => {};
+    const lockPromise = new Promise<void>((resolve) => {
+      releaseLock = resolve;
+    });
+    pollGovernanceLocks.set(pollId, previous.then(() => lockPromise, () => lockPromise));
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      releaseLock();
+    }
+  }
+
+  const repo: InMemoryPollRepository = {
     polls,
     options,
     referenceAnswerTokens,
@@ -88,6 +138,10 @@ export function createInMemoryPollRepository(): PollRepository & {
     pollReports,
     voteTokens,
     voteCounters,
+    juryCases,
+    jurySeats,
+    juryJudgments,
+    publicGovernanceEvents,
 
     setUserTrustLevel(userId, trustLevel) {
       const user = users.get(userId);
@@ -383,6 +437,20 @@ export function createInMemoryPollRepository(): PollRepository & {
         throw new PollAlreadyCancelledError();
       }
       assertLifecycleState(poll, 'collecting');
+      const now = new Date();
+      const publishedAt = poll.published_at;
+      if (
+        publishedAt === null ||
+        publishedAt.getTime() > now.getTime() ||
+        now.getTime() > publishedAt.getTime() + 10 * 60 * 1000
+      ) {
+        throw new PollLifecycleConflictError();
+      }
+      for (const token of voteTokens.values()) {
+        if (token.poll_id === pollId) {
+          throw new PollLifecycleConflictError();
+        }
+      }
       return updatePoll(polls, poll, {
         public_lifecycle_state: 'cancelled',
         cancelled_at: new Date(),
@@ -622,7 +690,267 @@ export function createInMemoryPollRepository(): PollRepository & {
         (row) => row.reporter_id === reporterId && row.created_at.getTime() >= since.getTime(),
       ).length;
     },
+
+    async countPollReportsForReason(pollId, reasonCode) {
+      return [...pollReports.values()].filter(
+        (row) => row.poll_id === pollId && row.reason_code === reasonCode,
+      ).length;
+    },
+
+    async listJuryEligibleUserIds(pollId, creatorId) {
+      const seated = new Set(
+        [...jurySeats.values()]
+          .filter((seat) => {
+            const juryCase = juryCases.get(seat.case_id);
+            return juryCase?.poll_id === pollId;
+          })
+          .map((seat) => seat.user_id),
+      );
+      const reporters = new Set(
+        [...pollReports.values()]
+          .filter((row) => row.poll_id === pollId)
+          .map((row) => row.reporter_id),
+      );
+      const ids: string[] = [];
+      for (const user of users.values()) {
+        if (user.status !== 'active' || !isOfficialVoteUser(user)) {
+          continue;
+        }
+        if (user.id === creatorId || reporters.has(user.id) || seated.has(user.id)) {
+          continue;
+        }
+        if (voteTokens.has(user.id + ':' + pollId)) {
+          continue;
+        }
+        ids.push(user.id);
+      }
+      return ids;
+    },
+
+    async verifyJuryCandidates(pollId, creatorId, candidateIds) {
+      const reporters = new Set(
+        [...pollReports.values()]
+          .filter((row) => row.poll_id === pollId)
+          .map((row) => row.reporter_id),
+      );
+      const seated = new Set(
+        [...jurySeats.values()]
+          .filter((seat) => {
+            const c = juryCases.get(seat.case_id);
+            return c && c.poll_id === pollId;
+          })
+          .map((seat) => seat.user_id),
+      );
+      const uniqueCandidateIds = Array.from(new Set(candidateIds));
+      const verified: string[] = [];
+      for (const id of uniqueCandidateIds) {
+        const user = users.get(id);
+        if (!user || user.status !== 'active' || !isOfficialVoteUser(user)) {
+          continue;
+        }
+        if (user.id === creatorId || reporters.has(user.id) || seated.has(user.id)) {
+          continue;
+        }
+        if (voteTokens.has(user.id + ':' + pollId)) {
+          continue;
+        }
+        verified.push(user.id);
+      }
+      return verified;
+    },
+
+    async findJuryCase(pollId, reasonCode, round) {
+      return (
+        [...juryCases.values()].find(
+          (row) =>
+            row.poll_id === pollId &&
+            row.reason_code === reasonCode &&
+            row.round === round,
+        ) ?? null
+      );
+    },
+
+    async createJuryCase(input) {
+      const existing = [...juryCases.values()].find(
+        (row) =>
+          row.poll_id === input.pollId &&
+          row.reason_code === input.reasonCode &&
+          row.round === input.round,
+      );
+      if (existing) {
+        return existing;
+      }
+      const uniqueSeatUserIds = Array.from(new Set(input.seatUserIds));
+      if (uniqueSeatUserIds.length !== 7) {
+        throw new JurySeatVerificationError('Jury case requires exactly 7 distinct candidate user IDs');
+      }
+      const poll = polls.get(input.pollId);
+      const creatorId = poll ? poll.creator_id : '';
+      const verifiedIds = await this.verifyJuryCandidates(input.pollId, creatorId, uniqueSeatUserIds);
+      if (verifiedIds.length !== 7) {
+        throw new JurySeatVerificationError('Jury candidate verification failed during seat creation');
+      }
+      const row: JuryCaseRow = {
+        id: crypto.randomUUID(),
+        poll_id: input.pollId,
+        reason_code: input.reasonCode,
+        round: input.round === 2 ? 2 : 1,
+        status: 'open',
+        outcome: null,
+        opened_at: input.openedAt,
+        completed_at: null,
+      };
+      juryCases.set(row.id, row);
+      for (const userId of verifiedIds) {
+        jurySeats.set(row.id + ':' + userId, {
+          case_id: row.id,
+          user_id: userId,
+          assigned_at: input.openedAt,
+        });
+      }
+      return row;
+    },
+
+    async listOpenJuryAssignments(userId) {
+      const results: UserOpenJuryAssignment[] = [];
+      const seenPollIds = new Set<string>();
+      for (const juryCase of juryCases.values()) {
+        if (juryCase.status !== 'open') {
+          continue;
+        }
+        if (seenPollIds.has(juryCase.poll_id)) {
+          continue;
+        }
+        const seat = jurySeats.get(juryCase.id + ':' + userId);
+        if (!seat) {
+          continue;
+        }
+        if (juryJudgments.has(juryCase.id + ':' + userId)) {
+          continue;
+        }
+        const poll = polls.get(juryCase.poll_id);
+        if (!poll || (poll.status !== 'active' && poll.status !== 'closed')) {
+          continue;
+        }
+        seenPollIds.add(juryCase.poll_id);
+        results.push({
+          poll_id: juryCase.poll_id,
+          title: poll.title,
+          reason_code: juryCase.reason_code,
+        });
+      }
+      return results;
+    },
+    async findOpenJuryAssignment(pollId, userId, includeSubmitted = false, _forUpdate = false) {
+      for (const juryCase of juryCases.values()) {
+        if (juryCase.poll_id !== pollId || juryCase.status !== 'open') {
+          continue;
+        }
+        const seat = jurySeats.get(juryCase.id + ':' + userId);
+        if (!seat) {
+          continue;
+        }
+        if (!includeSubmitted && juryJudgments.has(juryCase.id + ':' + userId)) {
+          continue;
+        }
+        return {
+          case_id: juryCase.id,
+          poll_id: juryCase.poll_id,
+          reason_code: juryCase.reason_code,
+          round: juryCase.round,
+        };
+      }
+      return null;
+    },
+
+    async insertJuryJudgment(input) {
+      if (users.get(input.userId)?.status !== 'active') {
+        throw new PollForbiddenError('Active user is required');
+      }
+      const key = input.caseId + ':' + input.userId;
+      if (!jurySeats.has(key)) {
+        const error = new Error('jury seat missing') as Error & { code: string };
+        error.code = '23503';
+        throw error;
+      }
+      if (juryJudgments.has(key)) {
+        const error = new Error('duplicate jury judgment') as Error & { code: string };
+        error.code = '23505';
+        throw error;
+      }
+      juryJudgments.set(key, {
+        case_id: input.caseId,
+        user_id: input.userId,
+        judgment: input.judgment,
+        submitted_at: input.submittedAt,
+      });
+    },
+
+    async listJuryJudgments(caseId) {
+      return [...juryJudgments.values()].filter((row) => row.case_id === caseId);
+    },
+
+    async completeJuryCase(caseId, outcome, completedAt, governanceEvent) {
+      const juryCase = juryCases.get(caseId);
+      if (!juryCase || juryCase.status !== 'open') {
+        return false;
+      }
+      juryCases.set(caseId, {
+        ...juryCase,
+        status: 'completed',
+        outcome,
+        completed_at: completedAt,
+      });
+      if (governanceEvent) {
+        publicGovernanceEvents.push(governanceEvent);
+      }
+      return true;
+    },
+
+    async insertPublicGovernanceEvent(input) {
+      publicGovernanceEvents.push(input);
+    },
+
+    async withGovernanceTransaction(pollId, operation, options) {
+      const runTx = async () => {
+        const pollReportsSnapshot = new Map(pollReports);
+        const juryCasesSnapshot = new Map(juryCases);
+        const jurySeatsSnapshot = new Map(jurySeats);
+        const juryJudgmentsSnapshot = new Map(juryJudgments);
+        const publicGovernanceEventsSnapshot = [...publicGovernanceEvents];
+
+        try {
+          return await operation(repo);
+        } catch (err) {
+          pollReports.clear();
+          for (const [k, v] of pollReportsSnapshot) pollReports.set(k, v);
+
+          juryCases.clear();
+          for (const [k, v] of juryCasesSnapshot) juryCases.set(k, v);
+
+          jurySeats.clear();
+          for (const [k, v] of jurySeatsSnapshot) jurySeats.set(k, v);
+
+          juryJudgments.clear();
+          for (const [k, v] of juryJudgmentsSnapshot) juryJudgments.set(k, v);
+
+          publicGovernanceEvents.length = 0;
+          publicGovernanceEvents.push(...publicGovernanceEventsSnapshot);
+
+          throw err;
+        }
+      };
+
+      if (options?.reporterId) {
+        return withReporterQuotaLock(options.reporterId, () =>
+          withPollGovernanceLock(pollId, runTx),
+        );
+      }
+      return withPollGovernanceLock(pollId, runTx);
+    },
   };
+
+  return repo;
 }
 
 function requireTransitionPoll(

@@ -46,10 +46,12 @@ describe('User profile API PostgreSQL integration', () => {
     const stored = await pool.query<{
       birth_year_month: string | null;
       residential_region: string | null;
+      trust_level: 'low' | 'official';
     }>(
       `SELECT
          to_char(birth_year_month, 'YYYY-MM-DD') AS birth_year_month,
-         residential_region
+         residential_region,
+         trust_level
        FROM users
        WHERE id = $1`,
       [userId],
@@ -89,7 +91,7 @@ describe('User profile API PostgreSQL integration', () => {
 
       let stored = await readStoredProfile();
       expect(stored).toEqual([
-        { birth_year_month: '1998-07-01', residential_region: 'TW-TPE' },
+        { birth_year_month: '1998-07-01', residential_region: 'TW-TPE', trust_level: 'official' },
       ]);
 
       const invalid = await request(baseUrl, 'PUT', {
@@ -102,7 +104,7 @@ describe('User profile API PostgreSQL integration', () => {
       });
       stored = await readStoredProfile();
       expect(stored).toEqual([
-        { birth_year_month: '1998-07-01', residential_region: 'TW-TPE' },
+        { birth_year_month: '1998-07-01', residential_region: 'TW-TPE', trust_level: 'official' },
       ]);
 
       const cleared = await request(baseUrl, 'PUT', {
@@ -115,7 +117,7 @@ describe('User profile API PostgreSQL integration', () => {
       });
       stored = await readStoredProfile();
       expect(stored).toEqual([
-        { birth_year_month: null, residential_region: null },
+        { birth_year_month: null, residential_region: null, trust_level: 'low' },
       ]);
     });
   });

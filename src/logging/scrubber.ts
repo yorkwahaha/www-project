@@ -7,6 +7,8 @@
 export const SCRUB_FIELD_KEYS = [
   'option_id',
   'option_text',
+  'option_index',
+  'selected_option',
   'selected_option_index',
   'encrypted_option_id',
   'answer_payload',

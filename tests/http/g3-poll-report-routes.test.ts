@@ -41,7 +41,7 @@ async function seedReportablePoll() {
       category: 'general',
       options: ['One', 'Two'],
       eligibleRuleId: null,
-      closesAt: new Date(now.getTime() + 86_400_000),
+      closesAt: new Date(Date.now() + 86_400_000),
       publish: true,
     },
     'Creator',

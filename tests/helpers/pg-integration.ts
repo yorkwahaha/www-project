@@ -7,6 +7,9 @@ const REQUIRED_TEST_DATABASE = 'www_test';
 const BUSINESS_TABLES = [
   'poll_quality_feedback_receipts',
   'poll_reports',
+  'poll_jury_judgments',
+  'poll_jury_seats',
+  'poll_jury_cases',
   'abuse_review_case_events',
   'abuse_review_actions',
   'abuse_review_cases',

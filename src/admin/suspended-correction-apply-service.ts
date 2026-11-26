@@ -29,7 +29,7 @@ export function createSuspendedCorrectionApplyService(
       return repository.applySuspendedCorrectionRequestAtomic({
         requestId,
         appliedByAdminId,
-        appliedAt: now(),
+        now,
       });
     },
   };

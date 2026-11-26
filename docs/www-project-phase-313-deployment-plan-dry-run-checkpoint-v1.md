@@ -39,7 +39,7 @@ Phase 313 re-runs the same gates Phase 312 recorded on the release candidate lin
 | `npm test` | **PASS** | Full vitest suite including Phase 301–312 guards |
 | `npm run typecheck` | **PASS** | |
 | `npm run build` | **PASS** | Produces `dist/` artifacts for deployment |
-| `npm run migrate:check` | **PASS** | 16 migration files validated |
+| `npm run migrate:check` | **PASS** | 17 migration files validated |
 | `npm run smoke:public:local` | **PASS** | Isolated `www_test` public HTTP flow |
 
 **Dry-run interpretation:** Passing local gates on `59b73cd` confirms the release candidate **builds, migrates (check), and passes public smoke** on an isolated test database. Operators must still run target-environment migration apply and post-cutover smoke separately during actual deployment execution.

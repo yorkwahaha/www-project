@@ -18,7 +18,7 @@ import { POLL_CORRECTION_REQUEST_TARGET_TYPE } from './types.js';
 export function createInMemoryCorrectionDecisionRepository(
   base: InMemoryCorrectionRepository,
 ): CorrectionDecisionRepository {
-  const decisionRows: AdminDecisionRow[] = [];
+  const decisionRows = base.decisionLogs as AdminDecisionRow[];
 
   return {
     findActiveAdminByUserId: (userId) => base.findActiveAdminByUserId(userId),
@@ -57,6 +57,9 @@ async function submitInMemory(
   if (request.status !== 'pending') {
     throw new CorrectionRequestNotPendingError();
   }
+  if (request.requester_admin_id === params.adminId) {
+    throw new ProposerCannotApproveError();
+  }
   if (params.submittedAt.getTime() > request.valid_until.getTime()) {
     request.status = 'expired';
     request.updated_at = params.submittedAt;
@@ -68,13 +71,6 @@ async function submitInMemory(
     );
     throw new CorrectionExpiredError();
   }
-  if (
-    request.requester_admin_id === params.adminId &&
-    params.decision === 'approve'
-  ) {
-    throw new ProposerCannotApproveError();
-  }
-
   const existing = decisionRows.find(
     (row) =>
       row.target_type === POLL_CORRECTION_REQUEST_TARGET_TYPE &&
@@ -98,18 +94,23 @@ async function submitInMemory(
     created_at: params.submittedAt,
   };
   decisionRows.push(inserted);
-  base.decisionLogs.push(inserted);
 
-  request.status = resolveNextRequestStatus(decisionRows, params.requestId, params.decision);
-  request.updated_at = params.submittedAt;
-  base.correctionRequests.set(request.id, request);
-
-  if (request.status === 'rejected') {
-    restorePollToSuspendedIfCorrectionPendingInMemory(
-      base,
-      request.poll_id,
-      params.submittedAt,
-    );
+  const nextStatus = resolveNextRequestStatus(
+    decisionRows,
+    params.requestId,
+    request.requester_admin_id,
+  );
+  if (nextStatus !== 'pending') {
+    request.status = nextStatus;
+    request.updated_at = params.submittedAt;
+    base.correctionRequests.set(request.id, request);
+    if (nextStatus === 'rejected') {
+      restorePollToSuspendedIfCorrectionPendingInMemory(
+        base,
+        request.poll_id,
+        params.submittedAt,
+      );
+    }
   }
 
   return { decision: inserted, request: { ...request } };
@@ -118,16 +119,17 @@ async function submitInMemory(
 function resolveNextRequestStatus(
   decisionRows: AdminDecisionRow[],
   requestId: string,
-  decision: SubmitCorrectionDecisionParams['decision'],
+  requesterAdminId: string,
 ): 'pending' | 'approved' | 'rejected' {
-  if (decision === 'reject') {
-    return 'rejected';
-  }
-  const approveCount = decisionRows.filter(
+  const rows = decisionRows.filter(
     (row) =>
       row.target_type === POLL_CORRECTION_REQUEST_TARGET_TYPE &&
       row.target_id === requestId &&
-      row.decision === 'approve',
-  ).length;
-  return approveCount >= 2 ? 'approved' : 'pending';
+      row.admin_id !== requesterAdminId,
+  );
+  if (rows.length < 2) {
+    return 'pending';
+  }
+  const approveCount = rows.filter((row) => row.decision === 'approve').length;
+  return approveCount >= 2 ? 'approved' : 'rejected';
 }

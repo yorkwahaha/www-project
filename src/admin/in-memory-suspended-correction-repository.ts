@@ -9,6 +9,7 @@ import {
   CorrectionStaleTargetError,
 } from './errors.js';
 import { assertApplyTargetShape } from './correction-apply-target.js';
+import { assertOptionTextCorrectionBlocked } from './typo-guard.js';
 import type {
   CreateSuspendedCorrectionRequestParams,
   ApplySuspendedCorrectionRequestParams,
@@ -16,6 +17,7 @@ import type {
 } from './suspended-correction-repository.js';
 import type { InMemoryCorrectionRepository } from './in-memory-correction-repository.js';
 import { isPollEligibleForSuspendedCorrectionApply } from './poll-correction-eligibility.js';
+import { calculateSpreadScore, calculateSpreadScoreFields } from './spread-score-stub.js';
 import {
   GOVERNANCE_ACTION_APPLIED,
   GOVERNANCE_RULE_ADMIN_TYPO_CORRECTION,
@@ -37,11 +39,20 @@ export function createInMemorySuspendedCorrectionRepository(
     findPollByIdForCorrection: (pollId) => base.findPollByIdForCorrection(pollId),
     findOptionTextForPoll: (pollId, optionId) => base.findOptionTextForPoll(pollId, optionId),
     findPendingCorrectionRequest: (params) => base.findPendingCorrectionRequest(params),
+    sumOfficialVoteCount: (pollId) => base.sumOfficialVoteCount(pollId),
     insertCorrectionRequest: (row) => base.insertCorrectionRequest(row),
+    createCorrectionRequestAtomic: (params) => base.createCorrectionRequestAtomic(params),
     createSuspendedCorrectionRequestAtomic: (params) =>
       createSuspendedInMemory(base, params),
     applySuspendedCorrectionRequestAtomic: (params) => applySuspendedInMemory(base, params),
   };
+}
+
+function resolveAppliedAt(params: ApplySuspendedCorrectionRequestParams): Date {
+  if (params.now) {
+    return params.now();
+  }
+  return params.appliedAt ?? new Date();
 }
 
 async function createSuspendedInMemory(
@@ -56,6 +67,13 @@ async function createSuspendedInMemory(
   if (poll.status !== 'suspended') {
     throw new CorrectionPollNotSuspendedError();
   }
+
+  const voteCount = await base.sumOfficialVoteCount(row.poll_id);
+  const spread = calculateSpreadScoreFields(voteCount, row.submitted_at);
+  row.spread_score_at_submit = spread.spreadScoreAtSubmit;
+  row.requires_dual_admin = spread.requiresDualAdmin;
+  row.spread_score_locked_until = spread.spreadScoreLockedUntil;
+  row.valid_until = spread.validUntil;
 
   const inserted = await base.insertCorrectionRequest(row);
   poll.status = 'correction_pending';
@@ -87,40 +105,57 @@ async function applySuspendedInMemory(
     throw new CorrectionRequestNotApprovedError();
   }
 
+  assertApplyTargetShape(request);
+
   const poll = base.polls.get(request.poll_id);
   if (!poll) {
     throw new CorrectionPollNotFoundError();
   }
-  if (!isPollEligibleForSuspendedCorrectionApply(poll.status)) {
-    throw new CorrectionPollNotCorrectionPendingError();
-  }
 
-  if (params.appliedAt.getTime() > request.valid_until.getTime()) {
+  // Obtain single fresh effective time AFTER obtaining necessary poll and request
+  const effectiveAppliedAt = resolveAppliedAt(params);
+
+  // 7-day expiration check (committed before checking poll status eligibility)
+  if (effectiveAppliedAt.getTime() > request.valid_until.getTime()) {
     request.status = 'expired';
-    request.updated_at = params.appliedAt;
+    request.updated_at = effectiveAppliedAt;
     base.correctionRequests.set(request.id, request);
     restorePollToSuspendedIfCorrectionPendingInMemory(
       base,
       request.poll_id,
-      params.appliedAt,
+      effectiveAppliedAt,
     );
     throw new CorrectionExpiredError('Correction request has expired', true);
   }
 
-  assertApplyTargetShape(request);
+  // Poll eligibility check (only for non-expired requests)
+  if (!isPollEligibleForSuspendedCorrectionApply(poll.status)) {
+    throw new CorrectionPollNotCorrectionPendingError();
+  }
 
-  const updated = applyTargetTextInMemory(base, request, params.appliedAt);
+  // Spread Score recomputation guard (> 24h & <= 7d, before all apply side-effects)
+  let recomputedScore: number | undefined;
+  if (effectiveAppliedAt.getTime() > request.spread_score_locked_until.getTime()) {
+    const voteSum = await base.sumOfficialVoteCount(request.poll_id);
+    recomputedScore = calculateSpreadScore(voteSum);
+  }
+
+  const updated = applyTargetTextInMemory(base, request, effectiveAppliedAt);
   if (!updated) {
     throw new CorrectionStaleTargetError();
   }
 
-  const noticeContent = buildSuspendedCorrectionPublicNotice(params.appliedAt);
+  if (recomputedScore !== undefined) {
+    request.spread_score_at_submit = recomputedScore;
+  }
+
+  const noticeContent = buildSuspendedCorrectionPublicNotice(effectiveAppliedAt);
   const notice = {
     id: crypto.randomUUID(),
     poll_id: request.poll_id,
     ...noticeContent,
     created_by_admin_id: params.appliedByAdminId,
-    created_at: params.appliedAt,
+    created_at: effectiveAppliedAt,
   };
   base.publicNotices.push(notice);
   base.governanceEvents.push({
@@ -129,7 +164,7 @@ async function applySuspendedInMemory(
     rule_code: GOVERNANCE_RULE_ADMIN_TYPO_CORRECTION,
     action_code: GOVERNANCE_ACTION_APPLIED,
     is_emergency: false,
-    occurred_at: params.appliedAt,
+    occurred_at: effectiveAppliedAt,
   });
 
   const log: PollCorrectionLogRow = {
@@ -142,17 +177,17 @@ async function applySuspendedInMemory(
     original_text: request.original_text,
     applied_text: request.proposed_text,
     public_notice_id: notice.id,
-    applied_at: params.appliedAt,
-    created_at: params.appliedAt,
+    applied_at: effectiveAppliedAt,
+    created_at: effectiveAppliedAt,
   };
   base.correctionLogs.push(log);
 
   poll.status = 'active';
-  poll.updated_at = params.appliedAt;
+  poll.updated_at = effectiveAppliedAt;
   base.polls.set(poll.id, poll);
 
   request.status = 'applied';
-  request.updated_at = params.appliedAt;
+  request.updated_at = effectiveAppliedAt;
   base.correctionRequests.set(request.id, request);
 
   const result: ApplySuspendedCorrectionRequestResult = {
@@ -196,13 +231,6 @@ function applyTargetTextInMemory(
     return true;
   }
 
-  const options = base.optionsByPollId.get(request.poll_id) ?? [];
-  const option = options.find((row) => row.id === request.correction_target_id);
-  if (!option || option.option_text !== request.original_text) {
-    return false;
-  }
-  option.option_text = request.proposed_text;
-  option.updated_at = appliedAt;
-  base.optionsByPollId.set(request.poll_id, options);
-  return true;
+  assertOptionTextCorrectionBlocked(request.correction_target_field);
+  return false;
 }

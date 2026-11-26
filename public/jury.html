@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>問卷陪審｜What We Wonder</title>
+    <link rel="stylesheet" href="/frontend/public-mvp.css">
+  </head>
+  <body class="mvp-body">
+    <a class="skip-link" href="#main-content">跳到主要內容</a>
+    <header id="site-header" data-nav="guest" data-active=""></header>
+    <main id="main-content" class="mvp-page mvp-info-page" aria-labelledby="jury-heading">
+      <p class="mvp-demo-nav-switch" role="note" hidden>
+        切換瀏覽身分（展示用）：
+        <a href="?nav=guest">訪客</a>
+        ·
+        <a href="?nav=logged-in-mock">登入後</a>
+      </p>
+
+      <header class="mvp-info-hero">
+        <h1 id="jury-heading">問卷陪審</h1>
+        <p class="mvp-lead" id="jury-lead">
+          由系統隨機指派之社群成員進行獨立盲審。送出判定前無法看見他人意見，也不顯示票數與選項得票。
+        </p>
+      </header>
+
+      <section
+        id="jury-content-root"
+        class="mvp-jury-content-root"
+        aria-label="陪審審理"
+      ></section>
+    </main>
+    <script type="module" src="/frontend/public-mvp-layout.js"></script>
+    <script type="module" src="/frontend/jury-page.js"></script>
+  </body>
+</html>

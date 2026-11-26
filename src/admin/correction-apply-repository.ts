@@ -10,6 +10,8 @@ import {
 } from './errors.js';
 import { assertApplyTargetShape, applyTargetTextUpdate } from './correction-apply-target.js';
 import { isPollEligibleForCorrectionRequest } from './poll-correction-eligibility.js';
+import { queryPollOfficialVoteCount } from './correction-repository.js';
+import { calculateSpreadScore } from './spread-score-stub.js';
 import type {
   AdminUserRow,
   ApplyCorrectionRequestResult,
@@ -21,7 +23,8 @@ import type {
 export type ApplyCorrectionRequestParams = {
   requestId: string;
   appliedByAdminId: string;
-  appliedAt: Date;
+  appliedAt?: Date;
+  now?: () => Date;
 };
 
 export type CorrectionApplyRepository = {
@@ -58,6 +61,13 @@ const CORRECTION_REQUEST_SELECT = `SELECT
   submitted_at, created_at, updated_at
 FROM poll_correction_requests`;
 
+function resolveAppliedAt(params: ApplyCorrectionRequestParams): Date {
+  if (params.now) {
+    return params.now();
+  }
+  return params.appliedAt ?? new Date();
+}
+
 async function applyCorrectionRequestAtomic(
   pool: Pool,
   params: ApplyCorrectionRequestParams,
@@ -84,6 +94,7 @@ async function applyCorrectionRequestOnClient(
   client: PoolClient,
   params: ApplyCorrectionRequestParams,
 ): Promise<ApplyCorrectionRequestResult> {
+  // 1. Acquire request lock
   const locked = await client.query<CorrectionRequestRow>(
     `${CORRECTION_REQUEST_SELECT} WHERE id = $1 FOR UPDATE`,
     [params.requestId],
@@ -100,34 +111,56 @@ async function applyCorrectionRequestOnClient(
     throw new CorrectionRequestNotApprovedError();
   }
 
-  if (params.appliedAt.getTime() > request.valid_until.getTime()) {
-    await client.query(
-      `UPDATE poll_correction_requests
-       SET status = 'expired', updated_at = $2
-       WHERE id = $1 AND status = 'approved'`,
-      [params.requestId, params.appliedAt],
-    );
-    await client.query('COMMIT');
-    throw new CorrectionExpiredError('Correction request has expired', true);
-  }
-
   assertApplyTargetShape(request);
 
+  // 2. Acquire poll lock
   const poll = await client.query<PollRowForCorrection>(
     `SELECT id, title, description, status
      FROM polls
-     WHERE id = $1`,
+     WHERE id = $1
+     FOR UPDATE`,
     [request.poll_id],
   );
   const pollRow = poll.rows[0];
   if (!pollRow) {
     throw new CorrectionPollNotFoundError();
   }
+
+  // 3. Obtain single fresh effective time AFTER acquiring necessary locks
+  const effectiveAppliedAt = resolveAppliedAt(params);
+
+  // 4. 7-day expiration check (committed before checking poll status eligibility)
+  if (effectiveAppliedAt.getTime() > request.valid_until.getTime()) {
+    await client.query(
+      `UPDATE poll_correction_requests
+       SET status = 'expired', updated_at = $2
+       WHERE id = $1 AND status = 'approved'`,
+      [params.requestId, effectiveAppliedAt],
+    );
+    await client.query('COMMIT');
+    throw new CorrectionExpiredError('Correction request has expired', true);
+  }
+
+  // 5. Poll eligibility check (only for non-expired requests)
   if (!isPollEligibleForCorrectionRequest(pollRow.status)) {
     throw new CorrectionPollNotEligibleError();
   }
 
-  const rowsUpdated = await applyTargetTextUpdate(client, request, params.appliedAt);
+  // 6. Spread Score recomputation guard (> 24h & <= 7d, before all apply side-effects)
+  if (effectiveAppliedAt.getTime() > request.spread_score_locked_until.getTime()) {
+    const voteSum = await queryPollOfficialVoteCount(client, request.poll_id);
+    const recomputedScore = calculateSpreadScore(voteSum);
+    await client.query(
+      `UPDATE poll_correction_requests
+       SET spread_score_at_submit = $2, updated_at = $3
+       WHERE id = $1 AND status = 'approved'`,
+      [request.id, recomputedScore, effectiveAppliedAt],
+    );
+    request.spread_score_at_submit = recomputedScore;
+  }
+
+  // 7. Apply side-effects
+  const rowsUpdated = await applyTargetTextUpdate(client, request, effectiveAppliedAt);
   if (rowsUpdated === 0) {
     throw new CorrectionStaleTargetError();
   }
@@ -158,7 +191,7 @@ async function applyCorrectionRequestOnClient(
       request.correction_target_id,
       request.original_text,
       request.proposed_text,
-      params.appliedAt,
+      effectiveAppliedAt,
     ],
   );
 
@@ -166,7 +199,7 @@ async function applyCorrectionRequestOnClient(
     `UPDATE poll_correction_requests
      SET status = 'applied', updated_at = $2
      WHERE id = $1 AND status = 'approved'`,
-    [params.requestId, params.appliedAt],
+    [params.requestId, effectiveAppliedAt],
   );
 
   const insertedLog = log.rows[0]!;

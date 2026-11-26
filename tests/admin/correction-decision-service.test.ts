@@ -93,7 +93,7 @@ describe('CorrectionDecisionService', () => {
     expect(correctionRepo.correctionRequests.get(requestId)!.status).toBe('approved');
   });
 
-  it('any reject makes request rejected immediately', async () => {
+  it('reviewer reject stays pending until the second decision', async () => {
     const { correctionRepo, decisionService, correctionService } = setup();
     const requestId = await createPendingRequest(correctionService);
 
@@ -103,9 +103,16 @@ describe('CorrectionDecisionService', () => {
       reason_text: 'Meaning change',
     });
 
-    expect(result.request_status).toBe('rejected');
+    expect(result.request_status).toBe('pending');
     expect(correctionRepo.decisionLogs).toHaveLength(1);
-    expect(correctionRepo.correctionRequests.get(requestId)!.status).toBe('rejected');
+    expect(correctionRepo.correctionRequests.get(requestId)!.status).toBe('pending');
+
+    const second = await decisionService.submitCorrectionDecision(requestId, adminCId, {
+      decision: 'reject',
+      reason_code: 'NOT_TYPO',
+    });
+    expect(second.request_status).toBe('rejected');
+    expect(correctionRepo.decisionLogs).toHaveLength(2);
   });
 
   it('rejects proposer approve without writing a log', async () => {
@@ -122,17 +129,19 @@ describe('CorrectionDecisionService', () => {
     expect(correctionRepo.decisionLogs).toHaveLength(0);
   });
 
-  it('allows proposer reject and marks request rejected', async () => {
+  it('rejects proposer reject before writing a decision', async () => {
     const { correctionRepo, decisionService, correctionService } = setup();
     const requestId = await createPendingRequest(correctionService);
 
-    const result = await decisionService.submitCorrectionDecision(requestId, proposerId, {
-      decision: 'reject',
-      reason_code: 'WITHDRAW',
-    });
+    await expect(
+      decisionService.submitCorrectionDecision(requestId, proposerId, {
+        decision: 'reject',
+        reason_code: 'WITHDRAW',
+      }),
+    ).rejects.toBeInstanceOf(ProposerCannotApproveError);
 
-    expect(result.request_status).toBe('rejected');
-    expect(correctionRepo.decisionLogs).toHaveLength(1);
+    expect(correctionRepo.decisionLogs).toHaveLength(0);
+    expect(correctionRepo.correctionRequests.get(requestId)!.status).toBe('pending');
   });
 
   it('rejects duplicate decision by same admin', async () => {
@@ -171,9 +180,13 @@ describe('CorrectionDecisionService', () => {
       decision: 'reject',
       reason_code: 'NO',
     });
+    await decisionService.submitCorrectionDecision(requestId, adminCId, {
+      decision: 'reject',
+      reason_code: 'NO',
+    });
 
     await expect(
-      decisionService.submitCorrectionDecision(requestId, adminCId, {
+      decisionService.submitCorrectionDecision(requestId, adminBId, {
         decision: 'approve',
         reason_code: 'LATE',
       }),

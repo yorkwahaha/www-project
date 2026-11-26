@@ -60,4 +60,20 @@ describe('scrubLogPayload', () => {
     expect(JSON.stringify(output)).not.toContain('opt-secret');
     expect(serializedPayloadIsScrubClean(output)).toBe(true);
   });
+
+  it('removes option_index and selected_option choice fields', () => {
+    const output = scrubLogPayload({
+      poll_id: 'poll-1',
+      user_id: 'user-1',
+      option_index: 1,
+      selected_option: 'keep-me-out',
+    }) as Record<string, unknown>;
+
+    expect(output).not.toHaveProperty('option_index');
+    expect(output).not.toHaveProperty('selected_option');
+    expect(output.poll_id).toBe('poll-1');
+    expect(output.user_id).toBe('user-1');
+    expect(serializedPayloadIsScrubClean(output)).toBe(true);
+    expect(JSON.stringify(output)).not.toContain('keep-me-out');
+  });
 });

@@ -273,6 +273,70 @@ export type PollReportResult = {
   reported: true;
 };
 
+export const JURY_CASE_STATUSES = ['open', 'completed'] as const;
+export type JuryCaseStatus = (typeof JURY_CASE_STATUSES)[number];
+
+export const JURY_CASE_OUTCOMES = ['upheld', 'rejected'] as const;
+export type JuryCaseOutcome = (typeof JURY_CASE_OUTCOMES)[number];
+
+export const JURY_JUDGMENTS = ['uphold', 'reject', 'insufficient'] as const;
+export type JuryJudgment = (typeof JURY_JUDGMENTS)[number];
+
+export type JuryCaseRow = {
+  id: string;
+  poll_id: string;
+  reason_code: PollReportReasonCode;
+  round: 1 | 2;
+  status: JuryCaseStatus;
+  outcome: JuryCaseOutcome | null;
+  opened_at: Date;
+  completed_at: Date | null;
+};
+
+export type JuryAssignment = {
+  case_id: string;
+  poll_id: string;
+  reason_code: PollReportReasonCode;
+  round: 1 | 2;
+};
+
+export type JuryAssignmentResult = {
+  assigned: false;
+} | {
+  assigned: true;
+  poll_id: string;
+  reason_code: PollReportReasonCode;
+};
+
+export type UserOpenJuryAssignment = {
+  poll_id: string;
+  title: string;
+  reason_code: PollReportReasonCode;
+};
+
+export type UserJuryAssignmentList = {
+  assignments: UserOpenJuryAssignment[];
+};
+
+export type JuryJudgmentResult = {
+  recorded: true;
+};
+
+export type JuryJudgmentRow = {
+  case_id: string;
+  user_id: string;
+  judgment: JuryJudgment;
+  submitted_at: Date;
+};
+
+export type InsertPublicGovernanceEventInput = {
+  pollId: string;
+  ruleCode: 'community_report_jury';
+  actionCode: 'upheld' | 'rejected';
+  isEmergency: false;
+  occurredAt: Date;
+};
+
 export type QualityFeedbackAggregateRow = {
   poll_id: string;
   feedback_tag: QualityFeedbackTag;

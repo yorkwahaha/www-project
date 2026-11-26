@@ -361,4 +361,272 @@ describe('Official Vote PostgreSQL integration', () => {
       expect(counters.rows).toHaveLength(0);
     },
   );
+
+  it('G7 vote-first rejects cancel and keeps the official vote', async () => {
+    const repository = createPgPollRepository(pool);
+    const service = createPollService(repository, {
+      selectShardId: () => FIXED_SHARD_ID,
+    });
+    await repository.ensureUser(creatorId, 'Creator');
+    await repository.ensureUser(officialUserId, 'Official voter');
+    await setUserTrustLevel(pool, officialUserId, 'official');
+    const created = await service.createPoll(
+      {
+        creatorId,
+        title: 'G7 vote first',
+        description: 'unchanged',
+        category: 'general',
+        options: ['A', 'B'],
+        eligibleRuleId: null,
+        closesAt: new Date(Date.now() + 86_400_000),
+        publish: true,
+      },
+      'Creator',
+    );
+    const [option] = await repository.listOptionsByPollId(created.poll_id);
+    const before = await pool.query<{
+      title: string;
+      description: string;
+      category: string;
+      published_at: Date;
+    }>(
+      `SELECT title, description, category, published_at
+         FROM polls
+        WHERE id = $1`,
+      [created.poll_id],
+    );
+    const blocker = await pool.connect();
+    let released = false;
+    try {
+      await blocker.query('BEGIN');
+      const pidResult = await blocker.query<{ pid: number }>(
+        `SELECT pg_backend_pid() AS pid`,
+      );
+      const blockerPid = pidResult.rows[0]!.pid;
+      await blocker.query(`SELECT 1 FROM polls WHERE id = $1 FOR UPDATE`, [
+        created.poll_id,
+      ]);
+      const voteAssertion = expect(
+        service.castOfficialVote(created.poll_id, officialUserId, option!.id),
+      ).resolves.toMatchObject({ voted: true });
+      await waitForBlockedPollLocks(pool, blockerPid, 1);
+      const cancelAssertion = expect(
+        service.cancelPoll(created.poll_id, creatorId),
+      ).rejects.toMatchObject({ code: 'LIFECYCLE_CONFLICT' });
+      await waitForBlockedPollLocks(pool, blockerPid, 2);
+      await blocker.query('COMMIT');
+      released = true;
+      await voteAssertion;
+      await cancelAssertion;
+    } finally {
+      if (!released) {
+        await blocker.query('ROLLBACK');
+      }
+      blocker.release();
+    }
+
+    const after = await pool.query<{
+      title: string;
+      description: string;
+      category: string;
+      published_at: Date;
+      public_lifecycle_state: string;
+    }>(
+      `SELECT title, description, category, published_at, public_lifecycle_state
+         FROM polls
+        WHERE id = $1`,
+      [created.poll_id],
+    );
+    expect(after.rows[0]).toMatchObject({
+      title: before.rows[0]!.title,
+      description: before.rows[0]!.description,
+      category: before.rows[0]!.category,
+      public_lifecycle_state: 'collecting',
+    });
+    expect(after.rows[0]!.published_at.toISOString()).toBe(
+      before.rows[0]!.published_at.toISOString(),
+    );
+    const tokens = await pool.query<{ total: number }>(
+      `SELECT COUNT(*)::int AS total FROM poll_vote_tokens WHERE poll_id = $1`,
+      [created.poll_id],
+    );
+    const counters = await pool.query<{ total: number }>(
+      `SELECT COALESCE(SUM(vote_count), 0)::int AS total
+         FROM poll_option_vote_counters
+        WHERE poll_id = $1`,
+      [created.poll_id],
+    );
+    expect(tokens.rows[0]!.total).toBe(1);
+    expect(counters.rows[0]!.total).toBe(1);
+  });
+
+  it('G7 cancel-first rejects the official vote without token or counter side effects', async () => {
+    const repository = createPgPollRepository(pool);
+    const service = createPollService(repository, {
+      selectShardId: () => FIXED_SHARD_ID,
+    });
+    await repository.ensureUser(creatorId, 'Creator');
+    await repository.ensureUser(officialUserId, 'Official voter');
+    await setUserTrustLevel(pool, officialUserId, 'official');
+    const created = await service.createPoll(
+      {
+        creatorId,
+        title: 'G7 cancel first',
+        description: 'unchanged',
+        category: 'general',
+        options: ['A', 'B'],
+        eligibleRuleId: null,
+        closesAt: new Date(Date.now() + 86_400_000),
+        publish: true,
+      },
+      'Creator',
+    );
+    const [option] = await repository.listOptionsByPollId(created.poll_id);
+    const blocker = await pool.connect();
+    let released = false;
+    try {
+      await blocker.query('BEGIN');
+      const pidResult = await blocker.query<{ pid: number }>(
+        `SELECT pg_backend_pid() AS pid`,
+      );
+      const blockerPid = pidResult.rows[0]!.pid;
+      await blocker.query(`SELECT 1 FROM polls WHERE id = $1 FOR UPDATE`, [
+        created.poll_id,
+      ]);
+      const cancelAssertion = expect(
+        service.cancelPoll(created.poll_id, creatorId),
+      ).resolves.toMatchObject({ public_lifecycle_state: 'cancelled' });
+      await waitForBlockedPollLocks(pool, blockerPid, 1);
+      const voteAssertion = expect(
+        service.castOfficialVote(created.poll_id, officialUserId, option!.id),
+      ).rejects.toMatchObject({
+        code: 'POLL_VALIDATION',
+        message: 'Poll is not collecting responses',
+      });
+      await waitForBlockedPollLocks(pool, blockerPid, 2);
+      await blocker.query('COMMIT');
+      released = true;
+      await Promise.all([cancelAssertion, voteAssertion]);
+    } finally {
+      if (!released) {
+        await blocker.query('ROLLBACK');
+      }
+      blocker.release();
+    }
+
+    const tokens = await pool.query<{ total: number }>(
+      `SELECT COUNT(*)::int AS total FROM poll_vote_tokens WHERE poll_id = $1`,
+      [created.poll_id],
+    );
+    const counters = await pool.query<{ total: number }>(
+      `SELECT COALESCE(SUM(vote_count), 0)::int AS total
+         FROM poll_option_vote_counters
+        WHERE poll_id = $1`,
+      [created.poll_id],
+    );
+    expect(tokens.rows[0]!.total).toBe(0);
+    expect(counters.rows[0]!.total).toBe(0);
+  });
+
+  it(
+    'G7 rejects cancel when the lock wait outlasts the withdrawal window',
+    async () => {
+      const repository = createPgPollRepository(pool);
+      const service = createPollService(repository, {
+        selectShardId: () => FIXED_SHARD_ID,
+      });
+      await repository.ensureUser(creatorId, 'Creator');
+      const created = await service.createPoll(
+        {
+          creatorId,
+          title: 'G7 lock-wait window',
+          description: 'unchanged',
+          category: 'general',
+          options: ['A', 'B'],
+          eligibleRuleId: null,
+          closesAt: new Date(Date.now() + 86_400_000),
+          publish: true,
+        },
+        'Creator',
+      );
+      await pool.query(
+        `UPDATE polls
+            SET published_at = clock_timestamp() - interval '10 minutes' + interval '12 seconds'
+          WHERE id = $1`,
+        [created.poll_id],
+      );
+      expect(await withdrawalWindowExpired(pool, created.poll_id)).toBe(false);
+
+      const blocker = await pool.connect();
+      let released = false;
+      try {
+        await blocker.query('BEGIN');
+        const pidResult = await blocker.query<{ pid: number }>(
+          `SELECT pg_backend_pid() AS pid`,
+        );
+        const blockerPid = pidResult.rows[0]!.pid;
+        await blocker.query(`SELECT 1 FROM polls WHERE id = $1 FOR UPDATE`, [
+          created.poll_id,
+        ]);
+        const cancelAssertion = expect(
+          service.cancelPoll(created.poll_id, creatorId),
+        ).rejects.toMatchObject({ code: 'LIFECYCLE_CONFLICT' });
+        await waitForBlockedPollLocks(pool, blockerPid, 1);
+        expect(await withdrawalWindowExpired(pool, created.poll_id)).toBe(false);
+        const expiredWhileWaiting = await waitUntilWithdrawalWindowExpired(
+          pool,
+          created.poll_id,
+        );
+        expect(expiredWhileWaiting).toBe(true);
+        await waitForBlockedPollLocks(pool, blockerPid, 1);
+        await blocker.query('COMMIT');
+        released = true;
+        await cancelAssertion;
+      } finally {
+        if (!released) {
+          await blocker.query('ROLLBACK');
+        }
+        blocker.release();
+      }
+
+      const after = await pool.query<{ public_lifecycle_state: string; cancelled_at: Date | null }>(
+        `SELECT public_lifecycle_state, cancelled_at
+           FROM polls
+          WHERE id = $1`,
+        [created.poll_id],
+      );
+      expect(after.rows[0]).toEqual({
+        public_lifecycle_state: 'collecting',
+        cancelled_at: null,
+      });
+    },
+    30_000,
+  );
 });
+
+async function withdrawalWindowExpired(
+  pool: ReturnType<typeof createIntegrationPool>,
+  pollId: string,
+): Promise<boolean> {
+  const result = await pool.query<{ expired: boolean }>(
+    `SELECT clock_timestamp() > published_at + interval '10 minutes' AS expired
+       FROM polls
+      WHERE id = $1`,
+    [pollId],
+  );
+  return result.rows[0]!.expired;
+}
+
+async function waitUntilWithdrawalWindowExpired(
+  pool: ReturnType<typeof createIntegrationPool>,
+  pollId: string,
+): Promise<boolean> {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    if (await withdrawalWindowExpired(pool, pollId)) {
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return false;
+}

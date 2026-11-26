@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   clearDiagnosticRecordsForTests,
+  disableDiagnosticCaptureForTests,
   emitSafeDiagnostic,
   getDiagnosticRecordsForTests,
   recordReferenceAnswerDiagnostic,
   recordOfficialVoteDiagnostic,
+  resetDiagnosticCaptureModeForTests,
 } from '../../src/logging/safe-diagnostic.js';
 import { scrubLogPayload } from '../../src/logging/scrubber.js';
 
@@ -57,4 +59,55 @@ describe('safe diagnostic', () => {
     expect(json).not.toContain(secretOptionId);
     expect(json).not.toContain('option_id');
   });
+
+  it('does not retain diagnostics in production or when test capture is off', () => {
+    const previousAppEnv = process.env.APP_ENV;
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      process.env.APP_ENV = 'production';
+      clearDiagnosticRecordsForTests();
+      emitSafeDiagnostic(
+        scrubLogPayload({
+          poll_id: 'p1',
+          user_id: 'u1',
+          option_index: 0,
+        }),
+      );
+      expect(getDiagnosticRecordsForTests()).toHaveLength(0);
+      expect(log).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      expect(info).not.toHaveBeenCalled();
+    } finally {
+      restoreAppEnv(previousAppEnv);
+      log.mockRestore();
+      error.mockRestore();
+      info.mockRestore();
+    }
+
+    disableDiagnosticCaptureForTests();
+    try {
+      emitSafeDiagnostic(scrubLogPayload({ poll_id: 'p1', success: true }));
+      expect(getDiagnosticRecordsForTests()).toHaveLength(0);
+    } finally {
+      resetDiagnosticCaptureModeForTests();
+    }
+  });
+
+  it('still rejects option_index before any retention', () => {
+    clearDiagnosticRecordsForTests();
+    expect(() =>
+      emitSafeDiagnostic({ poll_id: 'p1', user_id: 'u1', option_index: 2 }),
+    ).toThrow(/scrubbed/);
+    expect(getDiagnosticRecordsForTests()).toHaveLength(0);
+  });
 });
+
+function restoreAppEnv(previous: string | undefined): void {
+  if (previous === undefined) {
+    delete process.env.APP_ENV;
+    return;
+  }
+  process.env.APP_ENV = previous;
+}

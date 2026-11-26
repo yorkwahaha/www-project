@@ -19,17 +19,19 @@ async function checkMigrations() {
   for (const file of files) {
     await readFile(join(migrationsDir, file), 'utf8');
   }
-  console.log(`migrate: ${files.length} migration file(s) validated`);
+  console.log(
+    `migrate: ${files.length} migration file(s) validated; SQL was not applied`,
+  );
   return files;
 }
 
 async function applyMigrations() {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
-    console.log(
-      'migrate: DATABASE_URL not set; run migrate:check locally or set DATABASE_URL for apply',
+    console.error(
+      'migrate: DATABASE_URL is not set; apply stopped before any SQL execution',
     );
-    process.exit(0);
+    process.exit(1);
   }
 
   const { default: pg } = await import('pg');

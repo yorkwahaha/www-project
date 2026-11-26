@@ -34,14 +34,17 @@ describe('typo guard', () => {
     expect(assertNonEmptyReason('  typo fix  ')).toBe('typo fix');
   });
 
-  it('requires correctionTargetId for option_text only', () => {
+  it('rejects option_text and still limits correctionTargetId to title or description', () => {
     expect(() => assertValidCorrectionTargetId('option_text', null)).toThrow(
       CorrectionValidationError,
+    );
+    expect(() => assertValidCorrectionTargetId('option_text', 'opt-id')).toThrow(
+      /option text corrections are not allowed/,
     );
     expect(() => assertValidCorrectionTargetId('title', 'opt-id')).toThrow(
       CorrectionValidationError,
     );
     expect(() => assertValidCorrectionTargetId('title', null)).not.toThrow();
-    expect(() => assertValidCorrectionTargetId('option_text', 'opt-id')).not.toThrow();
+    expect(() => assertValidCorrectionTargetId('description', null)).not.toThrow();
   });
 });

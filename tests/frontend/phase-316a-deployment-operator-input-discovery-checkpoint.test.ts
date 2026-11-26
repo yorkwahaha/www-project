@@ -56,7 +56,34 @@ describe('Phase 316-A deployment operator input discovery checkpoint (static gua
     const migrationFiles = await readdir(join(process.cwd(), 'migrations'));
     const sqlFiles = migrationFiles.filter((name) => name.endsWith('.sql'));
 
-    expect(sqlFiles.length).toBe(16);
-    expect(doc).toContain('**16**');
+    expectRequiredMigrationsPresent(sqlFiles);
+    expect(doc).toContain('**17**');
   });
 });
+
+const REQUIRED_MIGRATIONS = [
+  '001_phase0_schema_migrations.sql',
+  '002_phase1_poll_core.sql',
+  '003_phase2_reference_answer_tokens.sql',
+  '004_phase3_official_vote.sql',
+  '005_phase5c_public_feed_index.sql',
+  '006_phase6a_poll_visibility_archive.sql',
+  '007_phase6b_admin_correction_foundation.sql',
+  '008_phase54_public_lifecycle_foundation.sql',
+  '009_phase65a_creator_session_foundation.sql',
+  '010_phase66b_user_profile_foundation.sql',
+  '011_phase78_production_user_session_foundation.sql',
+  '012_phase177_quality_feedback_aggregate_foundation.sql',
+  '013_phase317_production_abuse_controls_foundation.sql',
+  '014_g3_poll_reports.sql',
+  '015_g4_quality_feedback_receipts.sql',
+  '016_g5_public_governance_events.sql',
+  '017_g6_poll_jury.sql',
+];
+
+function expectRequiredMigrationsPresent(sqlFiles: string[]): void {
+  for (const name of REQUIRED_MIGRATIONS) {
+    expect(sqlFiles, name).toContain(name);
+  }
+  expect(sqlFiles.length).toBeGreaterThanOrEqual(REQUIRED_MIGRATIONS.length);
+}

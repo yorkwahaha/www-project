@@ -10,7 +10,9 @@ import {
   CorrectionPollNotEligibleError,
   CorrectionPollNotSuspendedError,
   CorrectionRequestNotApprovedError,
+  CorrectionScoreUnavailableError,
   CorrectionStaleTargetError,
+  CorrectionValidationError,
 } from '../../src/admin/errors.js';
 import { createInMemoryCorrectionApplyRepository } from '../../src/admin/in-memory-correction-apply-repository.js';
 import { createInMemoryCorrectionDecisionRepository } from '../../src/admin/in-memory-correction-decision-repository.js';
@@ -248,6 +250,31 @@ describe('SuspendedCorrectionService', () => {
     expect(correctionRepo.publicNotices).toHaveLength(0);
   });
 
+  it('expires approved suspended request past valid_until even if poll status was not correction_pending', async () => {
+    const { correctionRepo, suspendedService, decisionService, suspendedApplyService } =
+      setupSuspended();
+    const created = await suspendedService.createSuspendedCorrectionRequest({
+      adminUserId: proposerId,
+      pollId,
+      correctionTargetField: 'title',
+      proposedText: 'Suspended Titel',
+      reason: 'Typo',
+    });
+    await approveRequest(decisionService, created.request_id);
+    const stored = correctionRepo.correctionRequests.get(created.request_id)!;
+    stored.valid_until = new Date('2026-06-14T00:00:00.000Z');
+    correctionRepo.correctionRequests.set(created.request_id, stored);
+
+    // Poll became terminated/closed externally
+    correctionRepo.polls.get(pollId)!.status = 'closed';
+
+    await expect(
+      suspendedApplyService.applySuspendedCorrectionRequest(created.request_id, applierId),
+    ).rejects.toBeInstanceOf(CorrectionExpiredError);
+
+    expect(correctionRepo.correctionRequests.get(created.request_id)!.status).toBe('expired');
+  });
+
   it('stale text leaves request approved and poll correction_pending', async () => {
     const { correctionRepo, suspendedService, decisionService, suspendedApplyService } =
       setupSuspended();
@@ -299,6 +326,12 @@ describe('SuspendedCorrectionService', () => {
     expect(correctionRepo.polls.get(pollId)!.status).toBe('correction_pending');
 
     await decisionService.submitCorrectionDecision(created.request_id, adminBId, {
+      decision: 'reject',
+      reason_code: 'NO',
+    });
+    expect(correctionRepo.polls.get(pollId)!.status).toBe('correction_pending');
+
+    await decisionService.submitCorrectionDecision(created.request_id, adminCId, {
       decision: 'reject',
       reason_code: 'NO',
     });
@@ -383,6 +416,27 @@ describe('SuspendedCorrectionService', () => {
     ).rejects.toBeInstanceOf(AdminForbiddenError);
   });
 
+  it('rejects suspended option_text creation without leaving suspension', async () => {
+    const { correctionRepo, suspendedService } = setupSuspended();
+
+    await expect(
+      suspendedService.createSuspendedCorrectionRequest({
+        adminUserId: proposerId,
+        pollId,
+        correctionTargetField: 'option_text',
+        correctionTargetId: optionAId,
+        proposedText: 'Option A lable',
+        reason: 'Typo',
+      }),
+    ).rejects.toBeInstanceOf(CorrectionValidationError);
+
+    expect(correctionRepo.polls.get(pollId)!.status).toBe('suspended');
+    expect(correctionRepo.correctionRequests.size).toBe(0);
+    expect(
+      correctionRepo.optionsByPollId.get(pollId)!.find((row) => row.id === optionAId)!.option_text,
+    ).toBe('Option A label');
+  });
+
   it('cross-poll option fails on suspended apply', async () => {
     const { correctionRepo, suspendedApplyService } = setupSuspended();
     const crossOptionId = '88888888-8888-4888-8888-888888888888';
@@ -417,9 +471,21 @@ describe('SuspendedCorrectionService', () => {
     });
     correctionRepo.polls.get(pollId)!.status = 'correction_pending';
 
+    const noticesBefore = correctionRepo.publicNotices.length;
+    const eventsBefore = correctionRepo.governanceEvents.length;
+
     await expect(
       suspendedApplyService.applySuspendedCorrectionRequest(requestId, applierId),
-    ).rejects.toBeInstanceOf(CorrectionStaleTargetError);
+    ).rejects.toBeInstanceOf(CorrectionValidationError);
+
+    expect(correctionRepo.polls.get(pollId)!.status).toBe('correction_pending');
+    expect(
+      correctionRepo.optionsByPollId.get(pollId)!.find((row) => row.id === optionAId)!.option_text,
+    ).toBe('Option A label');
+    expect(correctionRepo.correctionRequests.get(requestId)!.status).toBe('approved');
+    expect(correctionRepo.correctionLogs).toHaveLength(0);
+    expect(correctionRepo.publicNotices).toHaveLength(noticesBefore);
+    expect(correctionRepo.governanceEvents).toHaveLength(eventsBefore);
   });
 
   it('does not change published_at on suspended apply', async () => {
@@ -437,5 +503,53 @@ describe('SuspendedCorrectionService', () => {
     await suspendedApplyService.applySuspendedCorrectionRequest(created.request_id, applierId);
 
     expect(correctionRepo.polls.get(pollId)!.published_at).toEqual(publishedAt);
+  });
+
+  describe('D1 Spread Score & high_spread on suspended poll', () => {
+    it('sets score=100 (high_spread) for vote counts >= 100 without blocking suspended correction', async () => {
+      const { correctionRepo, suspendedService, decisionService, suspendedApplyService } =
+        setupSuspended();
+      correctionRepo.setOfficialVoteCount(pollId, 250);
+
+      const created = await suspendedService.createSuspendedCorrectionRequest({
+        adminUserId: proposerId,
+        pollId,
+        correctionTargetField: 'title',
+        proposedText: 'Suspended Titel',
+        reason: 'Typo',
+      });
+
+      expect(created.spread_score_at_submit).toBe(100);
+      expect(created.requires_dual_admin).toBe(true);
+      expect(correctionRepo.polls.get(pollId)!.status).toBe('correction_pending');
+
+      await approveRequest(decisionService, created.request_id);
+
+      const applied = await suspendedApplyService.applySuspendedCorrectionRequest(
+        created.request_id,
+        applierId,
+      );
+
+      expect(applied.request_status).toBe('applied');
+      expect(correctionRepo.polls.get(pollId)!.status).toBe('active');
+    });
+
+    it('fails closed and leaves poll suspended if counter contains NULL at submit', async () => {
+      const { correctionRepo, suspendedService } = setupSuspended();
+      correctionRepo.setOfficialVoteCount(pollId, null);
+
+      await expect(
+        suspendedService.createSuspendedCorrectionRequest({
+          adminUserId: proposerId,
+          pollId,
+          correctionTargetField: 'title',
+          proposedText: 'Suspended Titel',
+          reason: 'Typo',
+        }),
+      ).rejects.toBeInstanceOf(CorrectionScoreUnavailableError);
+
+      expect(correctionRepo.polls.get(pollId)!.status).toBe('suspended');
+      expect(correctionRepo.correctionRequests.size).toBe(0);
+    });
   });
 });

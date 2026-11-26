@@ -52,10 +52,7 @@ export function createCorrectionDecisionService(
       if (request.status !== 'pending') {
         throw new CorrectionRequestNotPendingError();
       }
-      if (
-        request.requester_admin_id === adminUserId &&
-        input.decision === 'approve'
-      ) {
+      if (request.requester_admin_id === adminUserId) {
         throw new ProposerCannotApproveError();
       }
 

@@ -10,6 +10,7 @@ import { createSuspendedCorrectionApplyService } from '../../src/admin/suspended
 import { createSuspendedCorrectionService } from '../../src/admin/suspended-correction-service.js';
 import { createPgPollRepository } from '../../src/polls/repository.js';
 import { createPollService } from '../../src/polls/service.js';
+import { CorrectionExpiredError, CorrectionScoreUnavailableError } from '../../src/admin/errors.js';
 import {
   applyMigrations,
   createIntegrationPool,
@@ -48,6 +49,38 @@ async function approveRequest(
     decision: 'approve',
     reason_code: 'OK',
   });
+}
+
+async function waitForBlockedOnPoll(
+  pool: ReturnType<typeof createIntegrationPool>,
+  blockingPid: number,
+  timeoutMs = 5000,
+): Promise<number> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const res = await pool.query<{ pid: number }>(
+      `SELECT a.pid
+       FROM pg_stat_activity a
+       WHERE a.state = 'active'
+         AND $1 = ANY(pg_blocking_pids(a.pid))
+         AND a.query ILIKE '%polls%FOR UPDATE%'
+         AND EXISTS (
+           SELECT 1
+           FROM pg_locks l
+           JOIN pg_class c ON c.oid = l.relation
+           WHERE l.pid = a.pid
+             AND c.relname = 'poll_correction_requests'
+             AND l.mode = 'RowShareLock'
+             AND l.granted = true
+         )`,
+      [blockingPid],
+    );
+    if (res.rows.length > 0 && res.rows[0]) {
+      return res.rows[0].pid;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`Timeout waiting for backend to be blocked on poll lock by PID ${blockingPid}`);
 }
 
 describe('Suspended correction PostgreSQL integration', () => {
@@ -202,6 +235,10 @@ describe('Suspended correction PostgreSQL integration', () => {
       decision: 'reject',
       reason_code: 'NO',
     });
+    await decisionService.submitCorrectionDecision(request.request_id, adminCId, {
+      decision: 'reject',
+      reason_code: 'NO',
+    });
 
     const pollStatus = await pool.query<{ status: string }>(
       `SELECT status FROM polls WHERE id = $1`,
@@ -260,5 +297,431 @@ describe('Suspended correction PostgreSQL integration', () => {
       [request.request_id],
     );
     expect(logNotice.rows[0]?.public_notice_id).toBeNull();
+  });
+
+  it('high_spread (score = 100) does not block legitimate suspended poll correction', async () => {
+    const pollRepo = await seedAdmins(pool);
+    const pollService = createPollService(pollRepo);
+    const correctionRepo = createPgCorrectionRepository(pool);
+    const suspendedRepo = createPgSuspendedCorrectionRepository(pool, correctionRepo);
+    const decisionRepo = createPgCorrectionDecisionRepository(pool);
+    const now = () => submittedAt;
+    const suspendedService = createSuspendedCorrectionService(suspendedRepo, { now });
+    const decisionService = createCorrectionDecisionService(decisionRepo, { now });
+    const suspendedApplyService = createSuspendedCorrectionApplyService(suspendedRepo, { now });
+
+    const created = await pollService.createPoll(
+      {
+        creatorId,
+        title: 'High Spread Suspended Title',
+        description: '',
+        category: 'general',
+        options: ['Opt A', 'Opt B'],
+        eligibleRuleId: null,
+        closesAt: new Date(Date.now() + 86_400_000),
+        publish: true,
+      },
+      'Creator',
+    );
+
+    const options = await pollRepo.listOptionsByPollId(created.poll_id);
+
+    // Seed 150 votes to make score hit 100 (high_spread threshold)
+    await pool.query(
+      `INSERT INTO poll_option_vote_counters (poll_id, option_id, shard_id, vote_count)
+       VALUES ($1, $2, 0, 80), ($1, $3, 1, 70)`,
+      [created.poll_id, options[0]!.id, options[1]!.id],
+    );
+
+    await pool.query(`UPDATE polls SET status = 'suspended' WHERE id = $1`, [created.poll_id]);
+
+    const request = await suspendedService.createSuspendedCorrectionRequest({
+      adminUserId: proposerId,
+      pollId: created.poll_id,
+      correctionTargetField: 'title',
+      proposedText: 'High Spread Suspended Tittle',
+      reason: 'Typo in suspended high spread poll',
+    });
+
+    expect(request.spread_score_at_submit).toBe(100);
+    expect(request.requires_dual_admin).toBe(true);
+
+    await approveRequest(decisionService, request.request_id);
+
+    // Apply must succeed without being blocked by high_spread status
+    const applied = await suspendedApplyService.applySuspendedCorrectionRequest(
+      request.request_id,
+      adminBId,
+    );
+    expect(applied.request_status).toBe('applied');
+
+    const pollAfter = await pool.query<{ status: string; title: string }>(
+      `SELECT status, title FROM polls WHERE id = $1`,
+      [created.poll_id],
+    );
+    expect(pollAfter.rows[0]?.status).toBe('active');
+    expect(pollAfter.rows[0]?.title).toBe('High Spread Suspended Tittle');
+
+    const noticeRow = await pool.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM public_notices`,
+    );
+    expect(noticeRow.rows[0]?.count).toBe('1');
+  });
+
+  it('deterministic poll lock wait crossing 24h triggers recomputation after lock acquisition in suspended apply', async () => {
+    const pollRepo = await seedAdmins(pool);
+    const pollService = createPollService(pollRepo);
+    const correctionRepo = createPgCorrectionRepository(pool);
+    const suspendedRepo = createPgSuspendedCorrectionRepository(pool, correctionRepo);
+    const decisionRepo = createPgCorrectionDecisionRepository(pool);
+
+    let currentTime = submittedAt;
+    const now = () => currentTime;
+    const suspendedService = createSuspendedCorrectionService(suspendedRepo, { now });
+    const decisionService = createCorrectionDecisionService(decisionRepo, { now });
+    const suspendedApplyService = createSuspendedCorrectionApplyService(suspendedRepo, { now });
+
+    const created = await pollService.createPoll(
+      {
+        creatorId,
+        title: 'Suspended Lock 24h Title',
+        description: '',
+        category: 'general',
+        options: ['A', 'B'],
+        eligibleRuleId: null,
+        closesAt: new Date(Date.now() + 86_400_000),
+        publish: true,
+      },
+      'Creator',
+    );
+    const options = await pollRepo.listOptionsByPollId(created.poll_id);
+
+    await pool.query(
+      `INSERT INTO poll_option_vote_counters (poll_id, option_id, shard_id, vote_count)
+       VALUES ($1, $2, 0, 10)`,
+      [created.poll_id, options[0]!.id],
+    );
+
+    await pool.query(`UPDATE polls SET status = 'suspended' WHERE id = $1`, [created.poll_id]);
+
+    const request = await suspendedService.createSuspendedCorrectionRequest({
+      adminUserId: proposerId,
+      pollId: created.poll_id,
+      correctionTargetField: 'title',
+      proposedText: 'Suspended Lock 24h Titel',
+      reason: 'Typo',
+    });
+    expect(request.spread_score_at_submit).toBe(10);
+
+    await approveRequest(decisionService, request.request_id);
+
+    // 1. Concurrently add 95 votes BEFORE client A holds poll lock to avoid FK key share contention
+    await pool.query(
+      `INSERT INTO poll_option_vote_counters (poll_id, option_id, shard_id, vote_count)
+       VALUES ($1, $2, 1, 95)`,
+      [created.poll_id, options[1]!.id],
+    );
+
+    // 2. Client A locks the poll row explicitly in a transaction
+    const clientA = await pool.connect();
+    let applyPromise: Promise<any> | null = null;
+    try {
+      const clientAPid = (
+        await clientA.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')
+      ).rows[0]!.pid;
+
+      await clientA.query('BEGIN');
+      await clientA.query('SELECT id FROM polls WHERE id = $1 FOR UPDATE', [created.poll_id]);
+
+      // 3. Start apply in background — blocked on poll FOR UPDATE
+      applyPromise = suspendedApplyService.applySuspendedCorrectionRequest(
+        request.request_id,
+        adminBId,
+      );
+
+      // 4. Verify in pg_stat_activity that backend holds request lock, query is polls FOR UPDATE, blocked by clientA
+      await waitForBlockedOnPoll(pool, clientAPid);
+
+      // 5. Advance clock past 24h (+25 hours) only after blocking is confirmed
+      currentTime = new Date('2026-06-16T11:00:00.000Z');
+
+      // 6. Release Client A's lock
+      await clientA.query('COMMIT');
+
+      const applied = await applyPromise;
+      expect(applied.request_status).toBe('applied');
+
+      const updatedRequest = await pool.query<{ spread_score_at_submit: number }>(
+        `SELECT spread_score_at_submit FROM poll_correction_requests WHERE id = $1`,
+        [request.request_id],
+      );
+      // Score recomputed to 100 because effective time was taken after acquiring the poll lock!
+      expect(updatedRequest.rows[0]?.spread_score_at_submit).toBe(100);
+
+      const pollAfter = await pool.query<{ status: string }>(
+        `SELECT status FROM polls WHERE id = $1`,
+        [created.poll_id],
+      );
+      expect(pollAfter.rows[0]?.status).toBe('active');
+    } finally {
+      try {
+        await clientA.query('ROLLBACK');
+      } catch {
+        // Ignore if committed
+      }
+      clientA.release();
+      if (applyPromise) {
+        await Promise.allSettled([applyPromise]);
+      }
+    }
+  });
+
+  it('deterministic poll lock wait crossing 7d valid_until rejects as expired after lock acquisition in suspended apply', async () => {
+    const pollRepo = await seedAdmins(pool);
+    const pollService = createPollService(pollRepo);
+    const correctionRepo = createPgCorrectionRepository(pool);
+    const suspendedRepo = createPgSuspendedCorrectionRepository(pool, correctionRepo);
+    const decisionRepo = createPgCorrectionDecisionRepository(pool);
+
+    let currentTime = submittedAt;
+    const now = () => currentTime;
+    const suspendedService = createSuspendedCorrectionService(suspendedRepo, { now });
+    const decisionService = createCorrectionDecisionService(decisionRepo, { now });
+    const suspendedApplyService = createSuspendedCorrectionApplyService(suspendedRepo, { now });
+
+    const created = await pollService.createPoll(
+      {
+        creatorId,
+        title: 'Suspended Lock 7d Title',
+        description: '',
+        category: 'general',
+        options: ['A', 'B'],
+        eligibleRuleId: null,
+        closesAt: new Date(Date.now() + 86_400_000),
+        publish: true,
+      },
+      'Creator',
+    );
+
+    await pool.query(`UPDATE polls SET status = 'suspended' WHERE id = $1`, [created.poll_id]);
+
+    const request = await suspendedService.createSuspendedCorrectionRequest({
+      adminUserId: proposerId,
+      pollId: created.poll_id,
+      correctionTargetField: 'title',
+      proposedText: 'Suspended Lock 7d Titel',
+      reason: 'Typo',
+    });
+    await approveRequest(decisionService, request.request_id);
+
+    // Client A locks the poll row explicitly
+    const clientA = await pool.connect();
+    let applyPromise: Promise<any> | null = null;
+    try {
+      const clientAPid = (
+        await clientA.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')
+      ).rows[0]!.pid;
+
+      await clientA.query('BEGIN');
+      await clientA.query('SELECT id FROM polls WHERE id = $1 FOR UPDATE', [created.poll_id]);
+
+      // Start apply in background — blocked on poll FOR UPDATE
+      applyPromise = suspendedApplyService.applySuspendedCorrectionRequest(
+        request.request_id,
+        adminBId,
+      );
+
+      // Verify backend is blocked on poll lock
+      await waitForBlockedOnPoll(pool, clientAPid);
+
+      // Advance clock past 7 days (+8 days) while blocked
+      currentTime = new Date('2026-06-23T10:00:00.000Z');
+
+      // Release Client A's lock
+      await clientA.query('COMMIT');
+
+      await expect(applyPromise).rejects.toBeInstanceOf(CorrectionExpiredError);
+
+      const updatedRequest = await pool.query<{ status: string }>(
+        `SELECT status FROM poll_correction_requests WHERE id = $1`,
+        [request.request_id],
+      );
+      expect(updatedRequest.rows[0]?.status).toBe('expired');
+
+      // Poll status restored to suspended (not stuck at correction_pending)
+      const pollAfter = await pool.query<{ status: string }>(
+        `SELECT status FROM polls WHERE id = $1`,
+        [created.poll_id],
+      );
+      expect(pollAfter.rows[0]?.status).toBe('suspended');
+    } finally {
+      try {
+        await clientA.query('ROLLBACK');
+      } catch {
+        // Ignore if committed
+      }
+      clientA.release();
+      if (applyPromise) {
+        await Promise.allSettled([applyPromise]);
+      }
+    }
+  });
+
+  it('rolls back entire transaction on recomputation failure in suspended apply when past 24h, leaving poll, score, status, log, and notice unchanged', async () => {
+    const pollRepo = await seedAdmins(pool);
+    const pollService = createPollService(pollRepo);
+    const correctionRepo = createPgCorrectionRepository(pool);
+    const suspendedRepo = createPgSuspendedCorrectionRepository(pool, correctionRepo);
+    const decisionRepo = createPgCorrectionDecisionRepository(pool);
+
+    let currentTime = submittedAt;
+    const now = () => currentTime;
+    const suspendedService = createSuspendedCorrectionService(suspendedRepo, { now });
+    const decisionService = createCorrectionDecisionService(decisionRepo, { now });
+    const suspendedApplyService = createSuspendedCorrectionApplyService(suspendedRepo, { now });
+
+    const created = await pollService.createPoll(
+      {
+        creatorId,
+        title: 'Suspended Recompute Fail Title',
+        description: '',
+        category: 'general',
+        options: ['A', 'B'],
+        eligibleRuleId: null,
+        closesAt: new Date(Date.now() + 86_400_000),
+        publish: true,
+      },
+      'Creator',
+    );
+    const options = await pollRepo.listOptionsByPollId(created.poll_id);
+
+    await pool.query(
+      `INSERT INTO poll_option_vote_counters (poll_id, option_id, shard_id, vote_count)
+       VALUES ($1, $2, 0, 15)`,
+      [created.poll_id, options[0]!.id],
+    );
+
+    await pool.query(`UPDATE polls SET status = 'suspended' WHERE id = $1`, [created.poll_id]);
+
+    const request = await suspendedService.createSuspendedCorrectionRequest({
+      adminUserId: proposerId,
+      pollId: created.poll_id,
+      correctionTargetField: 'title',
+      proposedText: 'Suspended Recompute Fail Titel',
+      reason: 'Typo',
+    });
+    expect(request.spread_score_at_submit).toBe(15);
+
+    await approveRequest(decisionService, request.request_id);
+
+    try {
+      // Temporarily drop NOT NULL on vote_count to inject a NULL counter failure
+      await pool.query(
+        'ALTER TABLE poll_option_vote_counters ALTER COLUMN vote_count DROP NOT NULL',
+      );
+      await pool.query(
+        `INSERT INTO poll_option_vote_counters (poll_id, option_id, shard_id, vote_count)
+         VALUES ($1, $2, 1, NULL)`,
+        [created.poll_id, options[1]!.id],
+      );
+
+      // Advance clock past 24h to trigger recomputation
+      currentTime = new Date('2026-06-16T11:00:00.000Z');
+
+      await expect(
+        suspendedApplyService.applySuspendedCorrectionRequest(request.request_id, adminBId),
+      ).rejects.toBeInstanceOf(CorrectionScoreUnavailableError);
+
+      // Verify total rollback: poll stays correction_pending, title unchanged
+      const pollAfter = await pool.query<{ title: string; status: string }>(
+        `SELECT title, status FROM polls WHERE id = $1`,
+        [created.poll_id],
+      );
+      expect(pollAfter.rows[0]?.title).toBe('Suspended Recompute Fail Title');
+      expect(pollAfter.rows[0]?.status).toBe('correction_pending');
+
+      const requestAfter = await pool.query<{ status: string; spread_score_at_submit: number }>(
+        `SELECT status, spread_score_at_submit FROM poll_correction_requests WHERE id = $1`,
+        [request.request_id],
+      );
+      expect(requestAfter.rows[0]?.status).toBe('approved');
+      expect(requestAfter.rows[0]?.spread_score_at_submit).toBe(15);
+
+      const logs = await pool.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM poll_correction_logs WHERE correction_request_id = $1`,
+        [request.request_id],
+      );
+      expect(Number(logs.rows[0]?.count)).toBe(0);
+
+      const notices = await pool.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM public_notices WHERE poll_id = $1`,
+        [created.poll_id],
+      );
+      expect(Number(notices.rows[0]?.count)).toBe(0);
+    } finally {
+      await pool.query(
+        `DELETE FROM poll_option_vote_counters WHERE poll_id = $1 AND vote_count IS NULL`,
+        [created.poll_id],
+      );
+      await pool.query(
+        'ALTER TABLE poll_option_vote_counters ALTER COLUMN vote_count SET NOT NULL',
+      );
+    }
+  });
+
+  it('commits expired status and restores poll to suspended when past 7 days even if poll status was not correction_pending', async () => {
+    const pollRepo = await seedAdmins(pool);
+    const pollService = createPollService(pollRepo);
+    const correctionRepo = createPgCorrectionRepository(pool);
+    const suspendedRepo = createPgSuspendedCorrectionRepository(pool, correctionRepo);
+    const decisionRepo = createPgCorrectionDecisionRepository(pool);
+
+    let currentTime = submittedAt;
+    const now = () => currentTime;
+    const suspendedService = createSuspendedCorrectionService(suspendedRepo, { now });
+    const decisionService = createCorrectionDecisionService(decisionRepo, { now });
+    const suspendedApplyService = createSuspendedCorrectionApplyService(suspendedRepo, { now });
+
+    const created = await pollService.createPoll(
+      {
+        creatorId,
+        title: 'Expired Ineligible Suspended Poll',
+        description: '',
+        category: 'general',
+        options: ['A', 'B'],
+        eligibleRuleId: null,
+        closesAt: new Date(Date.now() + 86_400_000),
+        publish: true,
+      },
+      'Creator',
+    );
+
+    await pool.query(`UPDATE polls SET status = 'suspended' WHERE id = $1`, [created.poll_id]);
+
+    const request = await suspendedService.createSuspendedCorrectionRequest({
+      adminUserId: proposerId,
+      pollId: created.poll_id,
+      correctionTargetField: 'title',
+      proposedText: 'Expired Ineligible Suspended Polll',
+      reason: 'Typo',
+    });
+    await approveRequest(decisionService, request.request_id);
+
+    // Poll becomes closed/terminated externally
+    await pool.query(`UPDATE polls SET status = 'closed' WHERE id = $1`, [created.poll_id]);
+
+    // Advance past 7 days
+    currentTime = new Date('2026-06-23T10:00:00.000Z');
+
+    // Must commit expired status, not throw CorrectionPollNotCorrectionPendingError
+    await expect(
+      suspendedApplyService.applySuspendedCorrectionRequest(request.request_id, adminBId),
+    ).rejects.toBeInstanceOf(CorrectionExpiredError);
+
+    const requestAfter = await pool.query<{ status: string }>(
+      `SELECT status FROM poll_correction_requests WHERE id = $1`,
+      [request.request_id],
+    );
+    expect(requestAfter.rows[0]?.status).toBe('expired');
   });
 });

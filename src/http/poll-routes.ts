@@ -9,6 +9,11 @@ import {
 } from './official-vote-routes.js';
 import { handlePostQualityFeedback as dispatchQualityFeedback } from './quality-feedback-routes.js';
 import { handlePostPollReport as dispatchPollReport } from './poll-report-routes.js';
+import {
+  handleListJuryAssignments as dispatchListJuryAssignments,
+  handleGetJuryAssignment as dispatchGetJuryAssignment,
+  handlePostJuryJudgment as dispatchPostJuryJudgment,
+} from './poll-jury-routes.js';
 import { handlePostReferenceAnswer as dispatchReferenceAnswer } from './reference-answer-routes.js';
 import { sendJson } from './json.js';
 
@@ -181,6 +186,46 @@ export function createPollRouteHandlers(
       pollId: string,
     ): Promise<void> {
       return dispatchPollReport(
+        req,
+        res,
+        pollId,
+        pollService,
+        requirePublicVoteUserAuth,
+      );
+    },
+
+    handleListJuryAssignments(
+      req: IncomingMessage,
+      res: ServerResponse,
+    ): Promise<void> {
+      return dispatchListJuryAssignments(
+        req,
+        res,
+        pollService,
+        requirePublicVoteUserAuth,
+      );
+    },
+
+    handleGetJuryAssignment(
+      req: IncomingMessage,
+      res: ServerResponse,
+      pollId: string,
+    ): Promise<void> {
+      return dispatchGetJuryAssignment(
+        req,
+        res,
+        pollId,
+        pollService,
+        requirePublicVoteUserAuth,
+      );
+    },
+
+    handlePostJuryJudgment(
+      req: IncomingMessage,
+      res: ServerResponse,
+      pollId: string,
+    ): Promise<void> {
+      return dispatchPostJuryJudgment(
         req,
         res,
         pollId,

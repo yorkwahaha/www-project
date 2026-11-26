@@ -84,7 +84,7 @@ export class CorrectionStaleTargetError extends AdminError {
 }
 
 export class ProposerCannotApproveError extends AdminError {
-  constructor(message = 'Requester cannot approve their own correction request') {
+  constructor(message = 'Requester cannot decide their own correction request') {
     super('PROPOSER_CANNOT_APPROVE', message, 403);
   }
 }
@@ -105,5 +105,13 @@ export class CorrectionExpiredError extends AdminError {
   ) {
     super('CORRECTION_EXPIRED', message, 400);
     this.statusUpdateCommitted = statusUpdateCommitted;
+  }
+}
+
+export class CorrectionScoreUnavailableError extends AdminError {
+  constructor(
+    message = 'Official counter data is unavailable or invalid for Spread Score calculation',
+  ) {
+    super('CORRECTION_SCORE_UNAVAILABLE', message, 500);
   }
 }

@@ -11,6 +11,8 @@ import {
 } from './errors.js';
 import { assertApplyTargetShape, applyTargetTextUpdate } from './correction-apply-target.js';
 import type { CorrectionRepository } from './correction-repository.js';
+import { queryPollOfficialVoteCount } from './correction-repository.js';
+import { calculateSpreadScore, calculateSpreadScoreFields } from './spread-score-stub.js';
 import { isPollEligibleForSuspendedCorrectionApply } from './poll-correction-eligibility.js';
 import { insertPublicGovernanceEvent } from '../governance/repository.js';
 import {
@@ -35,7 +37,8 @@ export type CreateSuspendedCorrectionRequestParams = {
 export type ApplySuspendedCorrectionRequestParams = {
   requestId: string;
   appliedByAdminId: string;
-  appliedAt: Date;
+  appliedAt?: Date;
+  now?: () => Date;
 };
 
 export type SuspendedCorrectionRepository = CorrectionRepository & {
@@ -82,6 +85,13 @@ const CORRECTION_REQUEST_SELECT = `SELECT
   submitted_at, created_at, updated_at
 FROM poll_correction_requests`;
 
+function resolveAppliedAt(params: ApplySuspendedCorrectionRequestParams): Date {
+  if (params.now) {
+    return params.now();
+  }
+  return params.appliedAt ?? new Date();
+}
+
 async function createSuspendedCorrectionRequestAtomic(
   pool: Pool,
   params: CreateSuspendedCorrectionRequestParams,
@@ -104,6 +114,9 @@ async function createSuspendedCorrectionRequestAtomic(
     if (poll.status !== 'suspended') {
       throw new CorrectionPollNotSuspendedError();
     }
+
+    const voteCount = await queryPollOfficialVoteCount(client, row.poll_id);
+    const spread = calculateSpreadScoreFields(voteCount, row.submitted_at);
 
     const inserted = await client.query<CorrectionRequestRow>(
       `INSERT INTO poll_correction_requests (
@@ -138,10 +151,10 @@ async function createSuspendedCorrectionRequestAtomic(
         row.proposed_text,
         row.reason,
         row.status,
-        row.requires_dual_admin,
-        row.spread_score_at_submit,
-        row.spread_score_locked_until,
-        row.valid_until,
+        spread.requiresDualAdmin,
+        spread.spreadScoreAtSubmit,
+        spread.spreadScoreLockedUntil,
+        spread.validUntil,
         row.submitted_at,
       ],
     );
@@ -199,6 +212,7 @@ async function applySuspendedCorrectionOnClient(
   client: PoolClient,
   params: ApplySuspendedCorrectionRequestParams,
 ): Promise<ApplySuspendedCorrectionRequestResult> {
+  // 1. Acquire request lock
   const locked = await client.query<CorrectionRequestRow>(
     `${CORRECTION_REQUEST_SELECT} WHERE id = $1 FOR UPDATE`,
     [params.requestId],
@@ -214,6 +228,9 @@ async function applySuspendedCorrectionOnClient(
     throw new CorrectionRequestNotApprovedError();
   }
 
+  assertApplyTargetShape(request);
+
+  // 2. Acquire poll lock
   const pollLock = await client.query<PollRowForCorrection>(
     `SELECT id, title, description, status
      FROM polls
@@ -225,34 +242,52 @@ async function applySuspendedCorrectionOnClient(
   if (!poll) {
     throw new CorrectionPollNotFoundError();
   }
-  if (!isPollEligibleForSuspendedCorrectionApply(poll.status)) {
-    throw new CorrectionPollNotCorrectionPendingError();
-  }
 
-  if (params.appliedAt.getTime() > request.valid_until.getTime()) {
+  // 3. Obtain single fresh effective time AFTER acquiring necessary locks
+  const effectiveAppliedAt = resolveAppliedAt(params);
+
+  // 4. 7-day expiration check (committed before checking poll status eligibility)
+  if (effectiveAppliedAt.getTime() > request.valid_until.getTime()) {
     await client.query(
       `UPDATE poll_correction_requests
        SET status = 'expired', updated_at = $2
        WHERE id = $1 AND status = 'approved'`,
-      [params.requestId, params.appliedAt],
+      [params.requestId, effectiveAppliedAt],
     );
     await restorePollToSuspendedIfCorrectionPending(
       client,
       request.poll_id,
-      params.appliedAt,
+      effectiveAppliedAt,
     );
     await client.query('COMMIT');
     throw new CorrectionExpiredError('Correction request has expired', true);
   }
 
-  assertApplyTargetShape(request);
+  // 5. Poll eligibility check (only for non-expired requests)
+  if (!isPollEligibleForSuspendedCorrectionApply(poll.status)) {
+    throw new CorrectionPollNotCorrectionPendingError();
+  }
 
-  const rowsUpdated = await applyTargetTextUpdate(client, request, params.appliedAt);
+  // 6. Spread Score recomputation guard (> 24h & <= 7d, before all apply side-effects)
+  if (effectiveAppliedAt.getTime() > request.spread_score_locked_until.getTime()) {
+    const voteSum = await queryPollOfficialVoteCount(client, request.poll_id);
+    const recomputedScore = calculateSpreadScore(voteSum);
+    await client.query(
+      `UPDATE poll_correction_requests
+       SET spread_score_at_submit = $2, updated_at = $3
+       WHERE id = $1 AND status = 'approved'`,
+      [request.id, recomputedScore, effectiveAppliedAt],
+    );
+    request.spread_score_at_submit = recomputedScore;
+  }
+
+  // 6. Apply side-effects
+  const rowsUpdated = await applyTargetTextUpdate(client, request, effectiveAppliedAt);
   if (rowsUpdated === 0) {
     throw new CorrectionStaleTargetError();
   }
 
-  const noticeContent = buildSuspendedCorrectionPublicNotice(params.appliedAt);
+  const noticeContent = buildSuspendedCorrectionPublicNotice(effectiveAppliedAt);
   const notice = await client.query<{ id: string }>(
     `INSERT INTO public_notices (
        poll_id, notice_type, title, body, created_by_admin_id, created_at
@@ -265,7 +300,7 @@ async function applySuspendedCorrectionOnClient(
       noticeContent.title,
       noticeContent.body,
       params.appliedByAdminId,
-      params.appliedAt,
+      effectiveAppliedAt,
     ],
   );
   const noticeId = notice.rows[0]!.id;
@@ -274,7 +309,7 @@ async function applySuspendedCorrectionOnClient(
     rule_code: GOVERNANCE_RULE_ADMIN_TYPO_CORRECTION,
     action_code: GOVERNANCE_ACTION_APPLIED,
     is_emergency: false,
-    occurred_at: params.appliedAt,
+    occurred_at: effectiveAppliedAt,
   });
 
   const log = await client.query<{ id: string }>(
@@ -301,7 +336,7 @@ async function applySuspendedCorrectionOnClient(
       request.original_text,
       request.proposed_text,
       noticeId,
-      params.appliedAt,
+      effectiveAppliedAt,
     ],
   );
 
@@ -309,7 +344,7 @@ async function applySuspendedCorrectionOnClient(
     `UPDATE polls
      SET status = 'active', updated_at = $2
      WHERE id = $1 AND status = 'correction_pending'`,
-    [request.poll_id, params.appliedAt],
+    [request.poll_id, effectiveAppliedAt],
   );
   if ((pollStatusUpdate.rowCount ?? 0) === 0) {
     throw new CorrectionPollNotCorrectionPendingError();
@@ -319,7 +354,7 @@ async function applySuspendedCorrectionOnClient(
     `UPDATE poll_correction_requests
      SET status = 'applied', updated_at = $2
      WHERE id = $1 AND status = 'approved'`,
-    [params.requestId, params.appliedAt],
+    [params.requestId, effectiveAppliedAt],
   );
 
   return {

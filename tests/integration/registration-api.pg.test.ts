@@ -1,5 +1,5 @@
 import type { Server } from 'node:http';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TrustedCredentialVerifier } from '../../src/auth/user-auth-resolver.js';
 import { createHttpServer } from '../../src/http/server.js';
 import { createPgPollRepository } from '../../src/polls/repository.js';
@@ -13,6 +13,7 @@ import {
 const userId = '11111111-1111-4111-8111-111111111111';
 const registrationOrigin = 'https://www.test';
 const registrationToken = 'trusted-registration-token';
+const registrationTimeZones = ['Asia/Taipei', 'America/Los_Angeles'];
 
 async function withServer<T>(server: Server, run: (baseUrl: string) => Promise<T>) {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -78,11 +79,17 @@ describe('Registration API PostgreSQL integration', () => {
     await truncateBusinessTables(pool);
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   afterAll(async () => {
     await pool.end();
   });
 
-  it('creates one verifier-backed user row with profile fields and no session cookie', async () => {
+  it.each(registrationTimeZones)('preserves registration and the selected birth month in %s', async (timeZone) => {
+    vi.stubEnv('TZ', timeZone);
+    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(timeZone);
     const repository = createPgPollRepository(pool);
     const server = createHttpServer({
       pollService: createPollService(repository),

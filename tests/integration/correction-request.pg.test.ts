@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPgCorrectionRepository } from '../../src/admin/correction-repository.js';
 import { createCorrectionService } from '../../src/admin/correction-service.js';
-import { CorrectionValidationError } from '../../src/admin/errors.js';
+import { CorrectionScoreUnavailableError, CorrectionValidationError } from '../../src/admin/errors.js';
 import { createPgPollRepository } from '../../src/polls/repository.js';
 import { createPollService } from '../../src/polls/service.js';
 import {
@@ -126,7 +126,7 @@ describe('Correction request PostgreSQL integration', () => {
     }
   });
 
-  it('inserts option_text correction for same-poll option and rejects cross-poll option id', async () => {
+  it('rejects option_text correction for same-poll and cross-poll option ids', async () => {
     const pollRepo = createPgPollRepository(pool);
     const correctionRepo = createPgCorrectionRepository(pool);
     const pollService = createPollService(pollRepo);
@@ -169,24 +169,18 @@ describe('Correction request PostgreSQL integration', () => {
       throw new Error('expected poll options');
     }
 
-    const optionResult = await correctionService.createCorrectionRequest({
-      adminUserId: adminId,
-      pollId: pollA.poll_id,
-      correctionTargetField: 'option_text',
-      correctionTargetId: optionA.id,
-      proposedText: 'Alpa',
-      reason: 'Label typo',
-    });
-
-    const stored = await pool.query<{ original_text: string; correction_target_id: string }>(
-      `SELECT original_text, correction_target_id
-       FROM poll_correction_requests
-       WHERE id = $1`,
-      [optionResult.request_id],
-    );
-    expect(stored.rows[0]).toEqual({
-      original_text: 'Alpha',
-      correction_target_id: optionA.id,
+    await expect(
+      correctionService.createCorrectionRequest({
+        adminUserId: adminId,
+        pollId: pollA.poll_id,
+        correctionTargetField: 'option_text',
+        correctionTargetId: optionA.id,
+        proposedText: 'Alpa',
+        reason: 'Label typo',
+      }),
+    ).rejects.toMatchObject({
+      code: 'CORRECTION_VALIDATION',
+      message: 'option text corrections are not allowed',
     });
 
     await expect(
@@ -199,5 +193,158 @@ describe('Correction request PostgreSQL integration', () => {
         reason: 'Cross poll attempt',
       }),
     ).rejects.toBeInstanceOf(CorrectionValidationError);
+
+    const stored = await pool.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count
+       FROM poll_correction_requests
+       WHERE poll_id = $1`,
+      [pollA.poll_id],
+    );
+    const optionText = await pool.query<{ option_text: string }>(
+      `SELECT option_text FROM poll_options WHERE id = $1`,
+      [optionA.id],
+    );
+    expect(stored.rows[0]?.count).toBe('0');
+    expect(optionText.rows[0]?.option_text).toBe('Alpha');
+  });
+
+  it('calculates Spread Score from poll_option_vote_counters at submit in same transaction', async () => {
+    const pollRepo = createPgPollRepository(pool);
+    const correctionRepo = createPgCorrectionRepository(pool);
+    const pollService = createPollService(pollRepo);
+    const correctionService = createCorrectionService(correctionRepo, {
+      now: () => submittedAt,
+    });
+
+    await seedActiveAdmin(pool, pollRepo);
+
+    const created = await pollService.createPoll(
+      {
+        creatorId,
+        title: 'PG Counter Test Poll',
+        description: 'PG description',
+        category: 'general',
+        options: ['Option 1', 'Option 2'],
+        eligibleRuleId: null,
+        closesAt: new Date(Date.now() + 86_400_000),
+        publish: true,
+      },
+      'Creator',
+    );
+
+    const options = await pollRepo.listOptionsByPollId(created.poll_id);
+    // Seed 45 votes across two shards
+    await pool.query(
+      `INSERT INTO poll_option_vote_counters (poll_id, option_id, shard_id, vote_count)
+       VALUES ($1, $2, 0, 20), ($1, $3, 1, 25)`,
+      [created.poll_id, options[0]!.id, options[1]!.id],
+    );
+
+    const result = await correctionService.createCorrectionRequest({
+      adminUserId: adminId,
+      pollId: created.poll_id,
+      correctionTargetField: 'title',
+      proposedText: 'PG Counter Test Polll',
+      reason: 'Typo fix',
+    });
+
+    const requests = await pool.query<{ spread_score_at_submit: number; requires_dual_admin: boolean }>(
+      `SELECT spread_score_at_submit, requires_dual_admin
+       FROM poll_correction_requests
+       WHERE id = $1`,
+      [result.request_id],
+    );
+
+    expect(requests.rows[0]?.spread_score_at_submit).toBe(45);
+    expect(requests.rows[0]?.requires_dual_admin).toBe(true);
+  });
+
+  it('fails closed when poll does not exist', async () => {
+    const pollRepo = createPgPollRepository(pool);
+    const correctionRepo = createPgCorrectionRepository(pool);
+    const pollService = createPollService(pollRepo);
+    const correctionService = createCorrectionService(correctionRepo, {
+      now: () => submittedAt,
+    });
+
+    await seedActiveAdmin(pool, pollRepo);
+
+    // Nonexistent poll ID
+    await expect(
+      correctionService.createCorrectionRequest({
+        adminUserId: adminId,
+        pollId: '00000000-0000-0000-0000-000000000000',
+        correctionTargetField: 'title',
+        proposedText: 'Test',
+        reason: 'Typo',
+      }),
+    ).rejects.toMatchObject({ code: 'POLL_NOT_FOUND' });
+
+    const requests = await pool.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM poll_correction_requests`,
+    );
+    expect(requests.rows[0]?.count).toBe('0');
+  });
+
+  it('fails closed and rolls back without inserting request when counter query encounters NULL vote_count', async () => {
+    const pollRepo = createPgPollRepository(pool);
+    const correctionRepo = createPgCorrectionRepository(pool);
+    const pollService = createPollService(pollRepo);
+    const correctionService = createCorrectionService(correctionRepo, {
+      now: () => submittedAt,
+    });
+
+    await seedActiveAdmin(pool, pollRepo);
+
+    const created = await pollService.createPoll(
+      {
+        creatorId,
+        title: 'NULL Counter Poll',
+        description: '',
+        category: 'general',
+        options: ['A', 'B'],
+        eligibleRuleId: null,
+        closesAt: new Date(Date.now() + 86_400_000),
+        publish: true,
+      },
+      'Creator',
+    );
+    const options = await pollRepo.listOptionsByPollId(created.poll_id);
+
+    try {
+      // Temporarily drop NOT NULL on the isolated test database
+      await pool.query(
+        'ALTER TABLE poll_option_vote_counters ALTER COLUMN vote_count DROP NOT NULL',
+      );
+      await pool.query(
+        `INSERT INTO poll_option_vote_counters (poll_id, option_id, shard_id, vote_count)
+         VALUES ($1, $2, 0, NULL)`,
+        [created.poll_id, options[0]!.id],
+      );
+
+      await expect(
+        correctionService.createCorrectionRequest({
+          adminUserId: adminId,
+          pollId: created.poll_id,
+          correctionTargetField: 'title',
+          proposedText: 'NULL Counter Polll',
+          reason: 'Typo',
+        }),
+      ).rejects.toBeInstanceOf(CorrectionScoreUnavailableError);
+
+      const requests = await pool.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM poll_correction_requests WHERE poll_id = $1`,
+        [created.poll_id],
+      );
+      expect(Number(requests.rows[0]?.count)).toBe(0);
+    } finally {
+      await pool.query(
+        `DELETE FROM poll_option_vote_counters WHERE poll_id = $1 AND vote_count IS NULL`,
+        [created.poll_id],
+      );
+      await pool.query(
+        'ALTER TABLE poll_option_vote_counters ALTER COLUMN vote_count SET NOT NULL',
+      );
+    }
   });
 });

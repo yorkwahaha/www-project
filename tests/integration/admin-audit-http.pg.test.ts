@@ -488,6 +488,14 @@ describe('Admin correction audit HTTP PostgreSQL', () => {
           { decision: 'reject', reason_code: 'PRIVATE_CODE' },
         );
         expect(rejected.status).toBe(200);
+        const secondReject = await jsonRequest(
+          baseUrl,
+          'POST',
+          `/admin/correction-requests/${requestId}/decisions`,
+          adminCId,
+          { decision: 'reject', reason_code: 'PRIVATE_CODE' },
+        );
+        expect(secondReject.status).toBe(200);
       }
       const rowCountBefore = await pool.query<{ count: string }>(
         `SELECT COUNT(*)::text AS count FROM poll_correction_requests`,
@@ -548,6 +556,14 @@ describe('Admin correction audit HTTP PostgreSQL', () => {
         { decision: 'reject', reason_code: 'PRIVATE_CODE', reason_text: 'Private reason' },
       );
       expect(rejected.status).toBe(200);
+      const secondReject = await jsonRequest(
+        baseUrl,
+        'POST',
+        `/admin/correction-requests/${requestId}/decisions`,
+        adminCId,
+        { decision: 'reject', reason_code: 'PRIVATE_CODE' },
+      );
+      expect(secondReject.status).toBe(200);
 
       for (const query of [
         'status=rejected',

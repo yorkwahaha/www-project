@@ -21,16 +21,22 @@ export function assertNonEmptyReason(reason: string): string {
   return normalized;
 }
 
+export const OPTION_TEXT_CORRECTION_BLOCKED_MESSAGE =
+  'option text corrections are not allowed';
+
+/** Fail closed for every option-text write. The message carries no option content or id. */
+export function assertOptionTextCorrectionBlocked(field: CorrectionTargetField): void {
+  if (field === 'option_text') {
+    throw new CorrectionValidationError(OPTION_TEXT_CORRECTION_BLOCKED_MESSAGE);
+  }
+}
+
 export function assertValidCorrectionTargetId(
   field: CorrectionTargetField,
   correctionTargetId: string | null | undefined,
 ): void {
+  assertOptionTextCorrectionBlocked(field);
   if (field === 'option_text') {
-    if (!correctionTargetId?.trim()) {
-      throw new CorrectionValidationError(
-        'correctionTargetId is required for option_text corrections',
-      );
-    }
     return;
   }
   if (correctionTargetId !== null && correctionTargetId !== undefined) {

@@ -18,6 +18,9 @@ const writeToken = 'FAKE-LOCAL-WRITE-TOKEN-DO-NOT-USE';
 const BUSINESS_TABLES = [
   'poll_quality_feedback_receipts',
   'poll_reports',
+  'poll_jury_judgments',
+  'poll_jury_seats',
+  'poll_jury_cases',
   'admin_decision_logs',
   'poll_correction_logs',
   'poll_correction_requests',

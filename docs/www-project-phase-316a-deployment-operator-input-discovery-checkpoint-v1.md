@@ -40,7 +40,7 @@ All commands below are defined in `package.json` or invoked by `scripts/*.mjs`. 
 | Typecheck | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` | Pre-deploy gate |
 | Build artifact | `npm run build` | `tsc -p tsconfig.json` | Produces `dist/` |
 | Start HTTP server | `npm start` | `node dist/index.js` | Requires runtime env (see §3); serves `public/` static assets via HTTP server |
-| Migration validate (no DB) | `npm run migrate:check` | `node scripts/migrate.mjs --check` | Validates **16** SQL files in `migrations/` |
+| Migration validate (no DB) | `npm run migrate:check` | `node scripts/migrate.mjs --check` | Validates **17** SQL files in `migrations/` |
 | Migration apply (target DB) | `DATABASE_URL=<target> npm run migrate` | `node scripts/migrate.mjs` | **Idempotent** — skips applied versions via `schema_migrations`; each file in one DB transaction |
 | Lifecycle batch (operator/cron) | `DATABASE_URL=<target> npm run scheduler:lifecycle -- --limit 100` | `node dist/lifecycle-scheduler.js` | Separate from HTTP deploy; not auto-started |
 | Unit/integration tests | `npm test` | `vitest run` | DB-free unit suite |

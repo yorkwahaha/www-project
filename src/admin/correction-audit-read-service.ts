@@ -140,7 +140,10 @@ function toAuditRecord(
     requires_dual_admin: request.requires_dual_admin,
     submitted_at: request.submitted_at.toISOString(),
     valid_until: request.valid_until.toISOString(),
-    updated_at: request.updated_at.toISOString(),
+    updated_at: (request.request_status === 'pending'
+      ? request.submitted_at
+      : request.updated_at
+    ).toISOString(),
     correction_log_id: isApplied ? request.correction_log_id : null,
     applied_text: isApplied ? request.applied_text : null,
     applied_at: isApplied ? request.applied_at?.toISOString() ?? null : null,

@@ -8,6 +8,8 @@
 
 **Phase 37：** 新增 **`npm run demo:public:local`**（種子本機假使用者 + 啟動伺服器）；修正 CSP 使 `/frontend/public-mvp.css` 可載入。
 
+> **第十四批現行流程（2026-12-14）：** `demo:public:local` 改為 production 模式啟動並在終端印出兩組 ephemeral 本機邀請憑證；請用憑證在 `/registration` 註冊後登入（不再有 `?demoVoter=b` 測試身份標頭）。建立頁/我的問卷預設即時模式，`?live=1` 參數保留接受但不再切換。下方 Phase 37 時代的 demo voter 說明僅供歷史對照。
+
 ---
 
 ## A. 適用情境
@@ -95,7 +97,7 @@ npm run demo:public:local
 | 項目 | 值 | 用途 |
 |------|-----|------|
 | 投票者 A | `44444444-4444-4444-8444-444444444444` | `127.0.0.1` / `localhost` 投票頁預設 `X-User-Id` |
-| 投票者 B | `55555555-5555-5555-8555-555555555555` | 第二瀏覽器：投票網址加 `?demoVoter=b` |
+| 投票者 B | 終端印出的第二組 ephemeral 憑證 | 第二瀏覽器（無痕）以該憑證註冊/登入 |
 | 管理員列 | `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa` | 僅滿足 `ADMIN_AUTH_CREDENTIALS_JSON` 啟動；**不是**正式 admin |
 | Admin Bearer | `FAKE-LOCAL-READ-TOKEN-DO-NOT-USE` | **僅本機腳本環境**；勿 commit、勿用於 production |
 
@@ -119,7 +121,7 @@ npm run demo:public:local
 |------|------|
 | 本機第一次投票 | 使用 `npm run demo:public:local` 或手動種子後 `npm start`，在 `127.0.0.1` 開投票連結 |
 | 同一人重複投同一題 | 會失敗（已有 vote token）— 預期行為 |
-| 模擬第二人 | 無痕視窗開啟 `…/vote/<pollId>?demoVoter=b`（需已種子投票者 B） |
+| 模擬第二人 | 無痕視窗以終端印出的第二組憑證完成註冊/登入，再開啟投票連結 |
 
 ---
 
@@ -144,7 +146,7 @@ npm run demo:public:local
 | 狀況 | 可能原因 | 建議處理 |
 |------|----------|----------|
 | 頁面像沒 CSS | 舊版 CSP 擋樣式表；或未 pull Phase 37 | 確認 `public-mvp.css` 為 200；更新後 `npm run build` 再啟動 |
-| 投票「目前無法送出投票」 | 未種子 `official` 使用者 | 改跑 `npm run demo:public:local` 或 §C 方式二種子 |
+| 投票「目前無法送出投票」 | 未註冊/登入或個資未齊 | 先完成註冊登入並填個人資料；或改跑 `npm run demo:public:local` |
 | `ADMIN_AUTH_CREDENTIALS_JSON is required` | 手動 `npm start` 未設 admin 環境變數 | 用 `demo:public:local` 或依 fixtures 設定 |
 | `DATABASE_URL` / 連線錯誤 | 未在**同一個** shell 設定，或指到錯誤 DB | 重設為 `127.0.0.1:5432/www_test` 後重跑 migrate |
 | `ECONNREFUSED` 5432 | Postgres 容器未跑 | `docker compose -f docker-compose.test.yml up -d --wait` |

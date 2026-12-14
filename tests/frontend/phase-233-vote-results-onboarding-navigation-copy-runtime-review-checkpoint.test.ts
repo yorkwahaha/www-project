@@ -188,7 +188,7 @@ describe('Phase 233 vote results onboarding navigation copy runtime review check
     );
   });
 
-  it('keeps syncResultsPageLeadParagraphs demoOnly selection unchanged', async () => {
+  it('keeps syncResultsPageLeadParagraphs on the live intro for all modes', async () => {
     const publicUi = await loadModule('public/frontend/public-mvp-ui.js');
     const resultPage = await loadModule('public/frontend/result-page.js');
     const resultSource = stripJsComments(
@@ -200,14 +200,14 @@ describe('Phase 233 vote results onboarding navigation copy runtime review check
     };
 
     resultPage.syncResultsPageLeadParagraphs(documentObject, { demoOnly: true });
-    expect(demoIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD);
+    expect(demoIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD);
 
     resultPage.syncResultsPageLeadParagraphs(documentObject, { demoOnly: false });
     expect(demoIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD);
 
     expect(resultSource).toContain('renderResultDisplay');
     expect(resultSource).toContain('resolveResultRenderMode');
-    expect(resultSource).toContain('syncResultsPageLeadParagraphs(documentObject, { demoOnly })');
+    expect(resultSource).toContain('syncResultsPageLeadParagraphs(documentObject)');
     expect(publicUi.PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD).toContain('展示用，不儲存');
     expect(publicUi.PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD).not.toContain('展示用，不儲存');
   });

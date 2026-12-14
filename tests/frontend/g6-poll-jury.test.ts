@@ -72,7 +72,7 @@ describe('G6 poll jury UI', () => {
     ]);
   });
 
-  it('sends X-User-Id only on local demo hosts', async () => {
+  it('never sends a client-supplied X-User-Id header', async () => {
     const { submitJuryJudgment } = await loadPollJuryModule();
     const fetchImpl = vi.fn(async () => ({ ok: true }));
     await submitJuryJudgment({
@@ -82,7 +82,7 @@ describe('G6 poll jury UI', () => {
       fetchImpl,
       hostname: 'localhost',
     });
-    expect(fetchImpl.mock.calls[0]![1].headers['X-User-Id']).toBe('demo-user');
+    expect(fetchImpl.mock.calls[0]![1].headers['X-User-Id']).toBeUndefined();
   });
 
   it('mounts a jury panel and vote page wires the module', async () => {

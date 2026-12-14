@@ -1,4 +1,3 @@
-import { isPublicDemoChromeAllowed } from './public-mvp-ui.js';
 import { POLL_REPORT_REASON_OPTIONS } from './poll-report.js';
 
 export const POLL_JURY_HEADING = '陪審判定';
@@ -26,20 +25,6 @@ const FORBIDDEN_PAYLOAD_KEYS = [
   'selected_option',
 ];
 
-function demoHeaders(userId, hostname) {
-  const headers = {
-    'Content-Type': 'application/json',
-  };
-  if (
-    typeof userId === 'string' &&
-    userId.trim() !== '' &&
-    isPublicDemoChromeAllowed(hostname)
-  ) {
-    headers['X-User-Id'] = userId;
-  }
-  return headers;
-}
-
 function assertNoOptionLinkage(body) {
   for (const key of Object.keys(body)) {
     if (FORBIDDEN_PAYLOAD_KEYS.includes(key)) {
@@ -60,7 +45,7 @@ export async function fetchJuryAssignment({
       `/polls/${encodeURIComponent(pollId)}/jury-assignment`,
       {
         method: 'GET',
-        headers: demoHeaders(userId, hostname),
+        headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
       },
     );
@@ -97,7 +82,7 @@ export async function submitJuryJudgment({
       `/polls/${encodeURIComponent(pollId)}/jury-judgments`,
       {
         method: 'POST',
-        headers: demoHeaders(userId, hostname),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         credentials: 'same-origin',
       },

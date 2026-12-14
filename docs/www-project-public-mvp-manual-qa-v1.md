@@ -10,6 +10,8 @@
 
 **Phase 64（QA 文案）：** 預設 `/polls/new`、`/my-polls` 等多為**展示／mock**；**即時 DB** 請用 **`?live=1`**、發起者區用 **`?creator=1`**（MVP dev，非 production 登入）。首頁「範例問卷」下方卡片為**靜態範例**；真實探索列表在 **`/explore`**。
 
+> **第十四批更新：** `/polls/new` 與 `/my-polls` 已改 live-first（登入後預設即時模式），`?live=1`/`?creator=1` 參數保留接受但不再切換模式；`/vote/demo` 假問卷路由已退場。本文件下方歷史步驟中的 `?live=1` 皆可省略，其他步驟不變。
+
 **Demo／展示（Phase 31）** 與 **本機啟動（Phase 32）** 細節見上列連結；本文件不重複完整啟動步驟。
 
 ---
@@ -57,11 +59,11 @@ npm run test:integration:local
 2. 頁面應說明列表依**最近發布**、僅顯示**收集中**問卷，且**不**顯示票數／熱門／個人化。
 3. 若有可探索問卷，卡片應連到 `/vote/<pollId>`，**不應**出現百分比、票數或 `option_id`。
 4. 無問卷時應顯示空狀態；載入失敗應有繁中錯誤提示（無英文 stack）。
-5. 導覽可回到 `/` 與 `/polls/new?live=1`。
+5. 導覽可回到 `/` 與 `/polls/new`。
 
 ### 3.2 建立問卷
 
-1. 進入 `GET /polls/new`（**真實寫入 DB** 請用 **`/polls/new?live=1`**；無 `?live=1` 為展示用「不儲存」）。
+1. 進入 `GET /polls/new`（**真實寫入 DB** 請用 **`/polls/new`**；無 `?live=1` 為展示用「不儲存」）。
 2. 填寫標題、至少兩個選項（可用 Tab 在欄位間移動）。
 3. 按「建立問卷」；送出期間按鈕應顯示忙碌狀態（例如「建立中…」）且不可重複點擊。
 4. 成功後應出現投票頁／結果頁連結，以及複製連結按鈕（若瀏覽器不支援剪貼簿，應有手動複製提示，頁面不應崩潰）。`?live=1` 成功後另應有「下一步」、管理連結與發起者 lifecycle 區（Phase 59）。
@@ -74,7 +76,7 @@ npm run test:integration:local
 
 ### 3.4 投票
 
-1. 以無痕或另一瀏覽器開啟投票連結（模擬第二人時，在本機可加 `?demoVoter=b`，見啟動文件 §F）。
+1. 以無痕或另一瀏覽器開啟投票連結（模擬第二人時，以 demo 腳本印出的第二組憑證另行註冊/登入，見啟動文件）。
 2. 用滑鼠或鍵盤（Tab + 空白／方向鍵）選取一個選項。
 3. 送出投票；送出中按鈕應忙碌且不可重複送出。
 4. 成功後應看到前往結果頁的連結。
@@ -115,8 +117,8 @@ npm run test:integration:local
 
 快速 smoke（瀏覽器）：
 
-1. `/polls/new?live=1` 建立 → 複製投票連結。
-2. `/my-polls?live=1` 確認即時問卷區與相同 lifecycle 按鈕。
+1. `/polls/new` 建立 → 複製投票連結。
+2. `/my-polls` 確認即時問卷區與相同 lifecycle 按鈕。
 3. `/results/<pollId>?creator=1`：收集中無票數；「結束收集並公開結果」後主區顯示區間化統計。
 4. 「取消問卷」後主區為已取消 unavailable shell（非整體失敗訊息）。
 
@@ -131,7 +133,7 @@ npm run test:integration:local
 
 | 操作 | 使用 | **不是** |
 |------|------|----------|
-| `/polls/new?live=1`、`/my-polls?live=1`、lifecycle | `creator_session`（本機 cookie） | `X-User-Id` 當發起者權限 |
+| `/polls/new`、`/my-polls`、lifecycle | `creator_session`（本機 cookie） | `X-User-Id` 當發起者權限 |
 | `/profile`、`/vote/:id` 投票 | MVP **`X-User-Id`** | `creator_session`、production 登入 |
 | `GET /login` | disabled UI shell（說明 only） | 真實登入、session 核發 |
 | `?nav=logged-in-mock` | 導覽展示 | 真實帳號 |
@@ -140,9 +142,9 @@ npm run test:integration:local
 
 #### A. Creator session 與建立（Phase 65）
 
-- [ ] `/polls/new?live=1` 建立問卷（≥2 選項）；成功後有 `/vote/<pollId>` 完整 URL
+- [ ] `/polls/new` 建立問卷（≥2 選項）；成功後有 `/vote/<pollId>` 完整 URL
 - [ ] DevTools → Application：有 `creator_session` Cookie（`Path=/creator`）；**投票頁請求不應**帶此 Cookie 作 profile 授權
-- [ ] `/my-polls?live=1` 即時區塊出現剛建立的問卷；可複製投票連結
+- [ ] `/my-polls` 即時區塊出現剛建立的問卷；可複製投票連結
 - [ ] `POST /polls`（legacy）若手動測試應 **410** `LEGACY_CREATOR_WRITE_RETIRED`（可選）
 
 #### B. Profile（Phase 66E-A / 66F）
@@ -158,7 +160,7 @@ npm run test:integration:local
 - [ ] 收集中 `/results/<pollId>` **無**票數／百分比（counter-free）
 - [ ] 投票頁政策區有「前往個人資料」；**非**「資格尚未開放」
 
-#### D. 不合格投票（進階或 `/vote/demo?ui_state=ineligible`）
+#### D. 不合格投票（進階：未完成個資的帳號嘗試投票）
 
 - [ ] 真實 DB：依 Phase 67 §9 插入 `poll_eligibility_rules` 後，profile 不符時投票失敗
 - [ ] UI 顯示固定句：**你目前不符合此問卷的投票資格。**（或同等 `POLICY_UI_COPY`）

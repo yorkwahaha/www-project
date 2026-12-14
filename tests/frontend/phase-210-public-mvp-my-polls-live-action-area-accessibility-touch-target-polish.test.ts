@@ -76,8 +76,8 @@ describe('Phase 210 public MVP my-polls live action area accessibility / touch t
     expect(myPollsHtml).toContain(
       '<main id="main-content" class="mvp-page my-polls-page">',
     );
-    expect(myPollsHtml).toContain('data-mock-dashboard="true"');
-    expect(myPollsHtml).toContain('class="mvp-dash-table"');
+    expect(myPollsHtml).not.toContain('data-mock-dashboard="true"');
+    expect(myPollsHtml).not.toContain('class="mvp-dash-table"');
     expect(myPollsHtml).not.toContain('Phase 210');
   });
 

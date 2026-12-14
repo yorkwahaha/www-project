@@ -234,7 +234,7 @@ describe('Phase 213 public MVP mobile and form accessibility final review checkp
     expect(body).toEqual({ option_index: 1 });
     expect(body).not.toHaveProperty('option_id');
 
-    expect(createPollSource).toContain('submitCreatePollDemo');
+    expect(createPollSource).not.toContain('submitCreatePollDemo');
     expect(createPollSource).toContain("fetchImpl('/creator/polls'");
 
     const sessionFetch = vi.fn(async () => ({ ok: true }));

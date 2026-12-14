@@ -86,9 +86,9 @@ describe('Phase 300 demo vs live boundary final review', () => {
     }
   });
 
-  it('keeps poll creation demo separated from ?live=1 creator flow', async () => {
+  it('keeps poll creation on the live creator flow without a demo submit path', async () => {
     const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
-    const { submitCreatePollDemo } = await loadModule('public/frontend/create-poll-page.js');
+    const createPoll = await loadModule('public/frontend/create-poll-page.js');
     const createSource = await readFile(
       join(process.cwd(), 'public/frontend/create-poll-page.js'),
       'utf8',
@@ -97,20 +97,16 @@ describe('Phase 300 demo vs live boundary final review', () => {
 
     expect(parseLiveApiMode('')).toBe(false);
     expect(parseLiveApiMode('?live=1')).toBe(true);
-    expect(
-      submitCreatePollDemo({
-        formValues: { title: '示範', description: '說明', options: ['甲', '乙'] },
-      }).status,
-    ).toBe('demo_static');
+    expect(createPoll.submitCreatePollDemo).toBeUndefined();
     expect(createSource).not.toContain('parseLiveApiMode');
-    expect(createSource).toContain('submitCreatePollDemo');
+    expect(createSource).not.toContain('submitCreatePollDemo');
     expect(createSource).toContain("fetchImpl('/creator/polls'");
     expect(createSource).toContain('ensureCreatorSessionForLiveMode');
     expect(createHtml).not.toContain('?live=1');
     expect(createHtml).toContain('實際建立問卷並儲存');
   });
 
-  it('keeps my-polls demo shell separated from ?live=1 creator-owned APIs', async () => {
+  it('keeps my-polls on the live creator-owned APIs without a mock dashboard', async () => {
     const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
     const myPollsSource = await readFile(
       join(process.cwd(), 'public/frontend/my-polls-page.js'),
@@ -119,7 +115,7 @@ describe('Phase 300 demo vs live boundary final review', () => {
     const myPollsHtml = await readFile(join(process.cwd(), 'public/my-polls.html'), 'utf8');
 
     expect(parseLiveApiMode('?live=1')).toBe(true);
-    expect(myPollsSource).toContain('data-mock-dashboard');
+    expect(myPollsSource).not.toContain('data-mock-dashboard');
     expect(myPollsSource).toContain('data-live-owned-list');
     expect(myPollsSource).toContain('/creator/polls');
     expect(myPollsSource).toContain('ensureCreatorSessionForLiveMode');
@@ -134,11 +130,10 @@ describe('Phase 300 demo vs live boundary final review', () => {
     );
     const voteSource = await readFile(join(process.cwd(), 'public/frontend/vote-page.js'), 'utf8');
 
-    expect(isDemoPollRouteId('demo')).toBe(true);
-    expect(isDemoPollRouteId('live-poll-id')).toBe(false);
-    expect(submitVoteDemo({ optionIndex: 0 })).toEqual({ ok: true, demo: true });
-    expect(voteSource).toContain('if (demoOnly)');
-    expect(voteSource).toContain('submitVoteDemo');
+    expect(isDemoPollRouteId).toBeUndefined();
+    expect(submitVoteDemo).toBeUndefined();
+    expect(voteSource).not.toContain('demoOnly');
+    expect(voteSource).not.toContain('submitVoteDemo');
     expect(voteSource).toContain('await controller.submit()');
     expect(voteSource).not.toMatch(/fetchImpl\(['"]\/official/i);
   });
@@ -166,8 +161,8 @@ describe('Phase 300 demo vs live boundary final review', () => {
       ).toBe('aggregate');
     }
 
-    expect(resultSource).toContain('isDemoPollRouteId');
-    expect(resultSource).toContain('demoOnly');
+    expect(resultSource).not.toContain('isDemoPollRouteId');
+    expect(resultSource).not.toContain('demoOnly');
     expect(resultSource).toContain('renderResultDisplay');
     expect(resultsHtml).toContain('不顯示票數、百分比');
   });

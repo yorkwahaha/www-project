@@ -71,7 +71,7 @@ describe('Phase 203-R public MVP form accessibility / touch target polish plan r
     }
 
     const myPollsHtml = await readFile(join(process.cwd(), 'public/my-polls.html'), 'utf8');
-    expect(myPollsHtml).toContain('mvp-dash-table');
+    expect(myPollsHtml).not.toContain('mvp-dash-table');
 
     const css = await readFile(join(process.cwd(), 'public/frontend/public-mvp.css'), 'utf8');
     expect(css).toContain('--mvp-tap-min');
@@ -143,9 +143,9 @@ describe('Phase 203-R public MVP form accessibility / touch target polish plan r
       'utf8',
     );
 
-    expect(createPoll.submitCreatePollDemo).toBeTypeOf('function');
+    expect(createPoll.submitCreatePollDemo).toBeUndefined();
     expect(createPollSource).toContain("fetchImpl('/creator/polls'");
-    expect(createPollSource).toContain('submitCreatePollDemo');
+    expect(createPollSource).not.toContain('submitCreatePollDemo');
     expect(createPollSource).not.toContain('useLiveApi');
     expect(createPollSource).toContain('ensureCreatorSessionForLiveMode');
   });

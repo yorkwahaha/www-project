@@ -143,7 +143,6 @@ describe('public voting page', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-User-Id': 'runtime-user-id',
       },
       body: JSON.stringify({ option_index: 1 }),
       credentials: 'same-origin',
@@ -245,20 +244,19 @@ describe('public voting page', () => {
     ).rejects.toThrow('目前無法完成這次投票。');
   });
 
-  it('renders demo success copy without a preview-only feedback placeholder', async () => {
+  it('renders live success copy without a preview-only feedback placeholder', async () => {
     const { renderVoteSuccess } = await loadVotePageModule();
     const root = createRoot();
+    const pollId = '22222222-2222-4222-8222-222222222222';
 
-    renderVoteSuccess(root, 'demo', { demoOnly: true });
+    renderVoteSuccess(root, pollId);
 
     const text = collectText(root);
-    expect(text[0]).toMatch(/展示未來的使用方式/);
-    expect(text.join(' ')).toMatch(/不會儲存/);
-    expect(text.join(' ')).toMatch(/票數或百分比/);
-    expect(text.join(' ')).not.toMatch(/投票後可協助回饋題目品質/);
-    expect(text.join(' ')).not.toMatch(/展示用，尚未開放/);
+    expect(text[0]).toBe('投票已送出，感謝參與。');
+    expect(text.join(' ')).toMatch(/收集中結果頁不顯示票數或百分比/);
+    expect(text.join(' ')).not.toMatch(/展示未來|不會儲存|尚未開放/);
     const resultLink = root.children.find((child) => child.tagName === 'a');
-    expect(resultLink?.href).toBe('/results/demo');
+    expect(resultLink?.href).toBe(`/results/${pollId}`);
   });
 
   it('renders a safe public result link after success', async () => {

@@ -100,10 +100,10 @@ export const PUBLIC_CREATE_POLL_MY_POLLS_NAV_HINT_TAIL =
   '管理已建立的問卷、分享投票連結。';
 
 export const PUBLIC_MY_POLLS_PAGE_BANNER_BODY =
-  '此頁管理你實際建立的問卷；下方範例列僅供預覽。管理實際問卷須先完成登入與發起者身分準備。';
+  '此頁管理你實際建立的問卷。管理實際問卷須先完成登入與發起者身分準備。';
 
 export const PUBLIC_MY_POLLS_QUOTA_PANEL_LEAD =
-  '額度與品質點數依信任等級規劃（正式上線後計算）。鎖定期內不可下架或修改。下方表格為範例；管理實際問卷請先';
+  '額度與品質點數依信任等級規劃（正式上線後計算）。鎖定期內不可下架或修改。管理實際問卷請先';
 
 export const PUBLIC_MY_POLLS_QUOTA_PANEL_MID = '，再開啟 ';
 
@@ -230,7 +230,7 @@ export const PUBLIC_FAQ_PARTICIPANT_VOTE_STEP =
   '投票頁可閱讀問卷、選擇一個選項並送出。正式投票可能需要登入；送出當下由系統判定是否可計票。此說明不代表一定可以完成投票。';
 
 export const PUBLIC_FAQ_PARTICIPANT_DEMO_STEP =
-  '範例問卷（如 /vote/demo）僅展示流程，不儲存票數。';
+  '範例問卷僅展示流程，不儲存票數。';
 
 export const PUBLIC_FAQ_PARTICIPANT_RESULTS_STEP =
   '公開結果頁（唯讀）可查看目前允許顯示的統計摘要，無法在此投票或編輯問卷。';

@@ -182,3 +182,12 @@ typecheck、migrate:check（20）、check:frontend（41）exit 0；docker build 
 - E2E 改走建立頁 UI 表單建問卷（取代 API 直打）；並修掉 E2E 抓到的 CSS 真 bug
   （`#poll-description:empty{display:none}` 使描述欄位永遠不可見）。
 - 保留至 14C：demo slug/假 payload、`submitCreatePollDemo` 與 demo success 渲染、ui_state 預覽、demo chrome 標頭。
+
+## 第十四批 14C（2026-12-15 續）：Demo slug/假路徑退場
+
+- Server 移除 demo slug 頁面允許（`/vote/demo` 等回 400）；前端 `PUBLIC_MVP_DEMO_POLL_SLUG` 同步退場。
+- Vote/result/create 頁移除 demoOnly 假資料分支（假詳情/假提交/假成功渲染/`submitCreatePollDemo`）；
+  my-polls 靜態 mock 儀表板（HTML 表格＋wire 函式）退場，只剩 live panel。
+- Demo 身分標頭退場：`X-User-Id` 注入（vote/jury/report/quality-feedback）與種子 voter id（`resolvePublicMvpUserId`）全刪，
+  瀏覽器身分一律走 same-origin session；`demo:public:local` 改 production 模式＋ephemeral 憑證並印出操作流程。
+- 保留至 14D：ui_state 預覽系統、demo nav switch、`parseLiveApiMode` 相容匯出、結果頁 demo intro 常數。

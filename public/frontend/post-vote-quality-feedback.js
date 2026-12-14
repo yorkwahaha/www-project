@@ -1,5 +1,3 @@
-import { isPublicDemoChromeAllowed } from './public-mvp-ui.js';
-
 export const QUALITY_FEEDBACK_MVP_TAGS = [
   '表達清楚',
   '選項公平',
@@ -26,13 +24,6 @@ export async function submitQualityFeedback({
   const headers = {
     'Content-Type': 'application/json',
   };
-  if (
-    typeof userId === 'string' &&
-    userId.trim() !== '' &&
-    isPublicDemoChromeAllowed(hostname)
-  ) {
-    headers['X-User-Id'] = userId;
-  }
 
   let response;
   try {

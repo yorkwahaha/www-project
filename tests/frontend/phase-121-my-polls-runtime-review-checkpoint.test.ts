@@ -147,9 +147,10 @@ describe('Phase 121 my polls runtime review checkpoint', () => {
       'utf8',
     );
 
-    expect(html).toContain('data-mock-dashboard="true"');
+    expect(html).not.toContain('data-mock-dashboard');
+    expect(html).not.toContain('mvp-dash-table');
     expect(source).toContain('data-live-owned-list');
-    expect(source).toContain('aria-hidden');
+    expect(source).not.toContain('data-mock-dashboard');
     expect(html).not.toContain('data-live-owned-list');
   });
 

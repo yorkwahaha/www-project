@@ -190,9 +190,9 @@ describe('Phase 212 public MVP form accessibility polish milestone checkpoint', 
       'utf8',
     );
 
-    expect(createPollSource).toContain('submitCreatePollDemo');
+    expect(createPollSource).not.toContain('submitCreatePollDemo');
     expect(createPollSource).toContain("fetchImpl('/creator/polls'");
-    expect(typeof createPoll.submitCreatePollDemo).toBe('function');
+    expect(typeof createPoll.submitCreatePollDemo).toBe('undefined');
     expect(createPollSource).not.toMatch(FORBIDDEN_STORAGE);
   });
 

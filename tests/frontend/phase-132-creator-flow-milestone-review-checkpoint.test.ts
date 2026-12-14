@@ -43,24 +43,14 @@ async function loadModule(relativePath: string) {
 }
 
 describe('Phase 132 creator flow milestone review checkpoint', () => {
-  it('keeps /polls/new static showcase separate from live creator flow', async () => {
+  it('keeps /polls/new on the live creator flow with no demo submit path', async () => {
     const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
-    const { submitCreatePollDemo } = await loadModule('public/frontend/create-poll-page.js');
-    const fetchImpl = vi.fn();
+    const createPoll = await loadModule('public/frontend/create-poll-page.js');
 
+    // Legacy ?live=1 still parses, but pages no longer gate on it.
     expect(parseLiveApiMode('')).toBe(false);
     expect(parseLiveApiMode('?live=1')).toBe(true);
-
-    const created = submitCreatePollDemo({
-      formValues: {
-        title: '示範問卷',
-        description: '說明',
-        options: ['甲', '乙'],
-      },
-    });
-    expect(created.poll_id).toBe('demo');
-    expect(created.status).toBe('demo_static');
-    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(createPoll.submitCreatePollDemo).toBeUndefined();
   });
 
   it('keeps live create on creator_session boundary with poll-definition-only payload', async () => {

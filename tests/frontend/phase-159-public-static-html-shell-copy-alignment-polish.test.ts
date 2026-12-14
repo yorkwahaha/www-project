@@ -81,12 +81,13 @@ describe('Phase 159 public static HTML shell copy alignment polish', () => {
     expect(unauthMessage.textContent).toBe(publicUi.PUBLIC_PROFILE_VIEW_SIGN_IN_REQUIRED_MESSAGE);
   });
 
-  it('aligns my-polls demo locked row and creator side note with shared constants', async () => {
+  it('keeps my-polls mock dashboard retired while aligning creator side note', async () => {
     const publicUi = await loadModule('public/frontend/public-mvp-ui.js');
     const myPolls = await loadModule('public/frontend/my-polls-page.js');
     const myPollsHtml = await readFile(join(process.cwd(), 'public/my-polls.html'), 'utf8');
 
-    expect(myPollsHtml).toContain(publicUi.PUBLIC_MY_POLLS_LOCKED_ROW_INLINE_NOTE);
+    expect(myPollsHtml).not.toContain(publicUi.PUBLIC_MY_POLLS_LOCKED_ROW_INLINE_NOTE);
+    expect(myPollsHtml).not.toContain('mvp-dash-table');
     expect(myPollsHtml).toContain('id="my-polls-creator-side-note"');
 
     const sidePanelNote = { textContent: '' };
@@ -124,7 +125,7 @@ describe('Phase 159 public static HTML shell copy alignment polish', () => {
     expect(collectingBody.textContent).toBe(publicUi.PUBLIC_HOME_VALUE_COLLECTING_HIDDEN_BODY);
   });
 
-  it('aligns results demo readonly title in shell sync for /results/demo', async () => {
+  it('aligns results public readonly title in shell sync', async () => {
     const publicUi = await loadModule('public/frontend/public-mvp-ui.js');
     const results = await loadModule('public/frontend/result-page.js');
 
@@ -138,8 +139,8 @@ describe('Phase 159 public static HTML shell copy alignment polish', () => {
       },
       { location: { pathname: '/results/demo' } },
     );
-    expect(pageTitle.textContent).toBe(publicUi.PUBLIC_RESULTS_DEMO_READONLY_TITLE);
-    expect(brand.textContent).toBe(publicUi.PUBLIC_RESULTS_DEMO_READONLY_TITLE);
+    expect(pageTitle.textContent).toBe(publicUi.PUBLIC_RESULTS_PUBLIC_READONLY_TITLE);
+    expect(brand.textContent).toBe(publicUi.PUBLIC_RESULTS_PUBLIC_READONLY_TITLE);
   });
 
   it('aligns faq and trust-levels summary copy with homepage PUBLIC_* headings', async () => {

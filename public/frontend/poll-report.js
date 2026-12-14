@@ -1,5 +1,3 @@
-import { isPublicDemoChromeAllowed } from './public-mvp-ui.js';
-
 export const POLL_REPORT_REASON_OPTIONS = [
   { code: 'personal_data', label: '個資、人肉搜尋或可識別第三人' },
   { code: 'hate_or_harassment', label: '仇恨、騷擾或針對特定對象攻擊' },
@@ -38,13 +36,6 @@ export async function submitPollReport({
   const headers = {
     'Content-Type': 'application/json',
   };
-  if (
-    typeof userId === 'string' &&
-    userId.trim() !== '' &&
-    isPublicDemoChromeAllowed(hostname)
-  ) {
-    headers['X-User-Id'] = userId;
-  }
 
   const body = { reason_code: reasonCode };
   if (typeof reasonText === 'string' && reasonText.trim() !== '') {

@@ -214,7 +214,7 @@ describe('Phase 156 public page intro / lead paragraph runtime review checkpoint
     votePage.syncVotePageLeadParagraphs({
       getElementById: (id: string) => (id === 'vote-page-reminder-lead' ? voteReminder : null),
     });
-    expect(voteReminder.textContent).toBe(publicUi.PUBLIC_VOTE_PAGE_REMINDER_LEAD);
+    expect(voteReminder.textContent).toBe(publicUi.PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD);
 
     const myPollsLead = { textContent: '' };
     myPolls.syncMyPollsPageLeadParagraphs({
@@ -230,7 +230,7 @@ describe('Phase 156 public page intro / lead paragraph runtime review checkpoint
       },
       { demoOnly: true },
     );
-    expect(resultsIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD);
+    expect(resultsIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD);
   });
 
   it('keeps PUBLIC_* lead constants centralized for runtime sync (Phase 257 copy refinement)', async () => {

@@ -1,9 +1,4 @@
 import {
-  buildDemoResultPath,
-  buildDemoVotePath,
-  showDemoOnlyFeedback,
-} from './public-mvp-demo.js';
-import {
   renderPublicEmptyStatePanel,
   renderPublicLoadFailurePanel,
 } from './public-unavailable-state.js';
@@ -313,31 +308,9 @@ export function wireMyPollsDemoPage(documentObject = globalThis.document) {
   mountSiteChrome(documentObject);
   syncMyPollsPageOnboardingCopy(documentObject);
 
-  // Live-first (batch 14B): the live manage panel always mounts; the mock
-  // dashboard below stays as a hidden preview until 14C retires it.
-  // Legacy ?live=1 links keep working but no longer gate behavior.
-  const mockWrap = documentObject.querySelector('.mvp-dash-table-wrap');
-  if (mockWrap) {
-    mockWrap.setAttribute('data-mock-dashboard', 'true');
-    mockWrap.setAttribute('aria-hidden', 'true');
-  }
+  // Live-first (batch 14B/14C): the live manage panel is the only list;
+  // the static mock dashboard was retired.
   void mountLiveCreatorManagePanel(documentObject);
-
-  const table = documentObject.querySelector('.mvp-dash-table tbody');
-  if (!table) {
-    return;
-  }
-
-  const rows = [...table.querySelectorAll('tr')];
-  if (rows.length < 5) {
-    return;
-  }
-
-  wireCollectingRow(rows[0], documentObject, { demoOnly: true });
-  wireLockedRow(rows[1], documentObject);
-  wirePostLockRow(rows[2], documentObject, { demoOnly: true });
-  wireCancelledRow(rows[3], documentObject);
-  wireUnpublishedRow(rows[4], documentObject);
 }
 
 export async function fetchCreatorOwnedPolls(fetchImpl = globalThis.fetch) {
@@ -541,137 +514,6 @@ function renderCreatorOwnedPoll(host, documentObject, poll, fetchImpl) {
     pollId: poll.poll_id,
     locationObject: documentObject.defaultView?.location ?? globalThis.location,
   });
-}
-
-function wireCollectingRow(row, documentObject, { demoOnly = false } = {}) {
-  const actions = row.querySelector('td:last-child');
-  if (!actions) {
-    return;
-  }
-  actions.setAttribute('data-demo-feedback-host', 'true');
-  actions.replaceChildren();
-
-  const vote = documentObject.createElement('a');
-  vote.className = 'mvp-btn mvp-btn-primary mvp-btn-sm';
-  vote.href = demoOnly ? buildDemoVotePath() : '#';
-  vote.textContent = PUBLIC_CTA_GO_TO_VOTE_PAGE_LABEL;
-
-  const share = documentObject.createElement('button');
-  share.type = 'button';
-  share.className = 'mvp-btn mvp-btn-ghost mvp-btn-sm';
-  share.textContent = PUBLIC_CTA_SHARE_VOTE_LINK_LABEL;
-  share.addEventListener('click', async () => {
-    const url = buildAbsoluteUrl(
-      demoOnly ? buildDemoVotePath() : vote.href,
-    );
-    const result = await copyTextToClipboard(url);
-    showDemoOnlyFeedback(
-      share,
-      result.ok ? MY_POLLS_DEMO_SHARE_SUCCESS_MESSAGE : MY_POLLS_DEMO_SHARE_COPY_FAILED_MESSAGE,
-    );
-  });
-
-  const cancel = documentObject.createElement('button');
-  cancel.type = 'button';
-  cancel.className = 'mvp-btn mvp-btn-sm mvp-btn-accent-outline';
-  cancel.textContent = '取消問卷';
-  if (demoOnly) {
-    cancel.addEventListener('click', () => {
-      showDemoOnlyFeedback(
-        cancel,
-        PUBLIC_MY_POLLS_DEMO_ROW_USE_LIVE_BLOCK_MESSAGE,
-      );
-    });
-  }
-
-  actions.append(vote, share, cancel);
-}
-
-function wireLockedRow(row, documentObject) {
-  const actions = row.querySelector('td:last-child');
-  if (!actions) {
-    return;
-  }
-  actions.className = '';
-  actions.replaceChildren();
-
-  const results = documentObject.createElement('a');
-  results.className = 'mvp-btn mvp-btn-secondary mvp-btn-sm';
-  results.href = buildDemoResultPath('locked');
-  results.textContent = PUBLIC_CTA_VIEW_LOCKED_RESULTS_LABEL;
-
-  const note = documentObject.createElement('span');
-  note.className = 'mvp-meta';
-  note.textContent = PUBLIC_MY_POLLS_LOCKED_ROW_INLINE_NOTE;
-
-  actions.append(results, note);
-}
-
-function wirePostLockRow(row, documentObject, { demoOnly = false } = {}) {
-  const actions = row.querySelector('td:last-child');
-  if (!actions) {
-    return;
-  }
-  actions.setAttribute('data-demo-feedback-host', 'true');
-  actions.replaceChildren();
-
-  const results = documentObject.createElement('a');
-  results.className = 'mvp-btn mvp-btn-secondary mvp-btn-sm';
-  results.href = buildDemoResultPath('post_lock');
-  results.textContent = PUBLIC_CTA_VIEW_RESULTS_LABEL;
-
-  const unpublish = documentObject.createElement('button');
-  unpublish.type = 'button';
-  unpublish.className = 'mvp-btn mvp-btn-secondary mvp-btn-sm';
-  unpublish.textContent = '下架問卷';
-  if (demoOnly) {
-    unpublish.addEventListener('click', () => {
-      showDemoOnlyFeedback(
-        unpublish,
-        PUBLIC_MY_POLLS_DEMO_ROW_USE_LIVE_MANAGE_MESSAGE,
-      );
-    });
-  }
-
-  actions.append(results, unpublish);
-}
-
-function wireCancelledRow(row, documentObject) {
-  const actions = row.querySelector('td:last-child');
-  if (!actions) {
-    return;
-  }
-  actions.replaceChildren();
-
-  const link = documentObject.createElement('a');
-  link.className = 'mvp-btn mvp-btn-ghost mvp-btn-sm';
-  link.href = buildDemoResultPath('cancelled');
-  link.textContent = PUBLIC_CTA_VIEW_CANCELLED_EXPLAINER_LABEL;
-
-  const note = documentObject.createElement('span');
-  note.className = 'mvp-meta';
-  note.textContent = PUBLIC_MY_POLLS_CANCELLED_ROW_INLINE_NOTE;
-
-  actions.append(link, note);
-}
-
-function wireUnpublishedRow(row, documentObject) {
-  const actions = row.querySelector('td:last-child');
-  if (!actions) {
-    return;
-  }
-  actions.replaceChildren();
-
-  const link = documentObject.createElement('a');
-  link.className = 'mvp-btn mvp-btn-ghost mvp-btn-sm';
-  link.href = buildDemoResultPath('unpublished');
-  link.textContent = PUBLIC_CTA_VIEW_UNPUBLISHED_EXPLAINER_LABEL;
-
-  const note = documentObject.createElement('span');
-  note.className = 'mvp-meta';
-  note.textContent = PUBLIC_MY_POLLS_UNPUBLISHED_ROW_INLINE_NOTE;
-
-  actions.append(link, note);
 }
 
 if (typeof document !== 'undefined') {

@@ -131,7 +131,7 @@ describe('Phase 215 explore vote results state copy runtime', () => {
       },
       { demoOnly: true },
     );
-    expect(demoIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD);
+    expect(demoIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD);
 
     const liveIntro = { textContent: '' };
     results.syncResultsPageLeadParagraphs(

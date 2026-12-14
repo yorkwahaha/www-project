@@ -1,9 +1,4 @@
 import {
-  getDemoPollDetail,
-  isDemoPollRouteId,
-  submitVoteDemo,
-} from './public-mvp-demo.js';
-import {
   GENERIC_VOTE_SUBMIT_FAILURE,
   isPublicMvpPagePollId,
   announceToStatusRegion,
@@ -19,9 +14,6 @@ import {
   PUBLIC_VOTE_ROUTE_INVALID_ID_MESSAGE,
   PUBLIC_VOTE_ROUTE_MISSING_ID_MESSAGE,
   PUBLIC_VOTE_ROUTE_UNAVAILABLE_TITLE,
-  PUBLIC_VOTE_DEMO_SUCCESS_MESSAGE,
-  PUBLIC_VOTE_DEMO_SUCCESS_RESULT_HINT,
-  PUBLIC_VOTE_DEMO_SUCCESS_STATUS_MESSAGE,
   PUBLIC_CTA_VIEW_PUBLIC_RESULTS_LABEL,
   PUBLIC_VOTE_SUCCESS_RESULT_HINT,
   PUBLIC_VOTE_SUCCESS_MESSAGE,
@@ -51,7 +43,6 @@ import {
   renderPublicErrorPanel,
   renderPublicNav,
   resolvePublicErrorUserMessage,
-  resolvePublicMvpUserId,
   isPublicDemoChromeAllowed,
   setBusySubmitButton,
   VOTE_PAGE_LOAD_FAILURE,
@@ -74,8 +65,6 @@ import {
 export const VOTE_SUCCESS_MESSAGE = PUBLIC_VOTE_SUCCESS_MESSAGE;
 export const VOTE_SUCCESS_STATUS_MESSAGE = PUBLIC_VOTE_SUCCESS_STATUS_MESSAGE;
 export const VOTE_RESULT_CTA_LABEL = PUBLIC_CTA_VIEW_PUBLIC_RESULTS_LABEL;
-export const VOTE_DEMO_SUCCESS_STATUS_MESSAGE =
-  PUBLIC_VOTE_DEMO_SUCCESS_STATUS_MESSAGE;
 export const MISSING_SELECTION_MESSAGE = '請先選擇一個選項。';
 export const VOTE_OPTIONS_LEGEND = PUBLIC_FORM_VOTE_OPTIONS_LEGEND;
 export const VOTE_POLICY_PANEL_HEADING = PUBLIC_VOTE_POLICY_PANEL_HEADING;
@@ -121,23 +110,16 @@ export async function loadPollDetail({ pollId, fetchImpl = globalThis.fetch }) {
 export async function submitVoteByIndex({
   pollId,
   optionIndex,
-  userId,
   fetchImpl = globalThis.fetch,
-  hostname = globalThis.location?.hostname,
 }) {
   if (!Number.isInteger(optionIndex) || optionIndex < 0) {
     throw new Error(MISSING_SELECTION_MESSAGE);
   }
+  // Identity comes from the same-origin session cookie only; there is no
+  // client-supplied user id header (batch 14C demo-chrome retirement).
   const headers = {
     'Content-Type': 'application/json',
   };
-  if (
-    typeof userId === 'string' &&
-    userId.trim() !== '' &&
-    isPublicDemoChromeAllowed(hostname)
-  ) {
-    headers['X-User-Id'] = userId;
-  }
   let response;
   try {
     response = await fetchImpl(
@@ -195,7 +177,7 @@ export function renderPollOptions(root, options, onSelect) {
 export function renderVoteSuccess(
   root,
   pollId,
-  { demoOnly = false, fetchImpl = globalThis.fetch, userId = '' } = {},
+  { fetchImpl = globalThis.fetch, userId = '' } = {},
 ) {
   root.replaceChildren();
   root.hidden = false;
@@ -204,15 +186,11 @@ export function renderVoteSuccess(
 
   const message = root.ownerDocument.createElement('p');
   message.className = 'panel-message';
-  message.textContent = demoOnly
-    ? PUBLIC_VOTE_DEMO_SUCCESS_MESSAGE
-    : VOTE_SUCCESS_MESSAGE;
+  message.textContent = VOTE_SUCCESS_MESSAGE;
   root.append(message);
 
   const hint = root.ownerDocument.createElement('p');
-  hint.textContent = demoOnly
-    ? PUBLIC_VOTE_DEMO_SUCCESS_RESULT_HINT
-    : PUBLIC_VOTE_SUCCESS_RESULT_HINT;
+  hint.textContent = PUBLIC_VOTE_SUCCESS_RESULT_HINT;
   root.append(hint);
 
   mountPostVoteQualityFeedback(root, { pollId, fetchImpl, userId });
@@ -436,10 +414,7 @@ export function syncVotePageLeadParagraphs(documentObject, { pollId } = {}) {
   }
   const reminderLead = documentObject.getElementById('vote-page-reminder-lead');
   if (reminderLead) {
-    reminderLead.textContent =
-      pollId && !isDemoPollRouteId(pollId)
-        ? PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD
-        : PUBLIC_VOTE_PAGE_REMINDER_LEAD;
+    reminderLead.textContent = PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD;
   }
 }
 
@@ -520,13 +495,12 @@ export async function bootstrapVotePage({
     return;
   }
 
-  const demoOnly = isDemoPollRouteId(pollId);
-  title.textContent = demoOnly ? '範例問卷' : VOTE_PAGE_LOADING_MESSAGE;
+  title.textContent = VOTE_PAGE_LOADING_MESSAGE;
   title.setAttribute('aria-busy', 'true');
   markRegionBusy(form, true);
   announceToStatusRegion(message, '');
 
-  const voterUserId = demoChromeAllowed ? resolvePublicMvpUserId(uuidFactory) : '';
+  const voterUserId = '';
   const controller = createVotePageController({
     pollId,
     userId: voterUserId,
@@ -545,9 +519,7 @@ export async function bootstrapVotePage({
   let votingAllowed = true;
 
   try {
-    const detail = demoOnly
-      ? getDemoPollDetail()
-      : await loadPollDetail({ pollId, fetchImpl });
+    const detail = await loadPollDetail({ pollId, fetchImpl });
     if (errorPanel) {
       errorPanel.hidden = true;
       errorPanel.replaceChildren();
@@ -584,7 +556,7 @@ export async function bootstrapVotePage({
     });
     markRegionBusy(form, false);
     const reportRoot = documentObject.getElementById('poll-report-root');
-    if (reportRoot && !demoOnly) {
+    if (reportRoot) {
       reportRoot.hidden = false;
       mountPollReport(reportRoot, {
         pollId,
@@ -619,26 +591,11 @@ export async function bootstrapVotePage({
     success.hidden = true;
     success.replaceChildren();
     try {
-      if (demoOnly) {
-        if (controller.hasSensitiveRuntimeState() === false) {
-          throw new Error(MISSING_SELECTION_MESSAGE);
-        }
-        const selected = documentObject.querySelector(
-          'input[name="poll-option"]:checked',
-        );
-        const optionIndex = selected ? Number(selected.value) : null;
-        submitVoteDemo({ optionIndex });
-        controller.clearRuntimeMemory();
-      } else {
-        await controller.submit();
-      }
+      await controller.submit();
       voteCompleted = true;
-      announceToStatusRegion(
-        message,
-        demoOnly ? VOTE_DEMO_SUCCESS_STATUS_MESSAGE : VOTE_SUCCESS_STATUS_MESSAGE,
-      );
+      announceToStatusRegion(message, VOTE_SUCCESS_STATUS_MESSAGE);
       form.hidden = true;
-      renderVoteSuccess(success, pollId, { demoOnly, fetchImpl, userId: voterUserId });
+      renderVoteSuccess(success, pollId, { fetchImpl, userId: voterUserId });
       focusFirstFocusable(success);
     } catch (error) {
       const failureMessage = resolvePublicErrorUserMessage(

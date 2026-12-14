@@ -18,48 +18,6 @@ describe('public mvp demo helpers', () => {
     expect(parseLiveApiMode('')).toBe(false);
   });
 
-  it('uses the stable demo poll slug for routes', async () => {
-    const {
-      DEMO_POLL_SLUG,
-      DEMO_MOCK_POLL_ID,
-      buildDemoResultPath,
-      buildDemoVotePath,
-      isDemoPollRouteId,
-    } = await loadDemoModule();
-    expect(DEMO_POLL_SLUG).toBe('demo');
-    expect(DEMO_MOCK_POLL_ID).toBe('demo');
-    expect(isDemoPollRouteId('demo')).toBe(true);
-    expect(isDemoPollRouteId('DEMO')).toBe(true);
-    expect(isDemoPollRouteId('11111111-1111-4111-8111-111111111111')).toBe(
-      false,
-    );
-    expect(buildDemoVotePath()).toBe('/vote/demo');
-    expect(buildDemoResultPath('locked')).toBe(
-      '/results/demo?ui_state=locked',
-    );
-    expect(buildDemoResultPath()).toBe('/results/demo');
-  });
-
-  it('demo collecting payload hides vote numbers and percentages', async () => {
-    const { getDemoCollectingResultPayload } = await loadDemoModule();
-    const payload = getDemoCollectingResultPayload();
-    const serialized = JSON.stringify(payload);
-    expect(payload.collecting).toBe(true);
-    expect(serialized).not.toMatch(/%|票數|排名|趨勢/);
-    for (const option of payload.options) {
-      expect(option.display_count).toBeNull();
-      expect(option.display_percentage).toBeNull();
-    }
-  });
-
-  it('submitVoteDemo requires a selected option index', async () => {
-    const { submitVoteDemo } = await loadDemoModule();
-    expect(() => submitVoteDemo({ optionIndex: null })).toThrow(
-      '請先選擇一個選項',
-    );
-    expect(submitVoteDemo({ optionIndex: 0 })).toEqual({ ok: true, demo: true });
-  });
-
   it('renders result ui_state preview links for a poll id', async () => {
     const { renderResultUiStatePreviewLinks } = await loadDemoModule();
     let documentObject: {

@@ -209,18 +209,13 @@ describe('Phase 249 public share link accessibility runtime review checkpoint', 
     expect(mvpUiSource).not.toContain('Phase 249');
   });
 
-  it('reviews public-mvp-demo aria-atomic adjustment as presentation/a11y only', async () => {
+  it('reviews retired public-mvp-demo feedback helper as removed in batch 14C', async () => {
     const demoSource = await readFile(join(process.cwd(), 'public/frontend/public-mvp-demo.js'), 'utf8');
-    expect(demoSource).toContain("setAttribute('aria-atomic', 'true')");
-    const phase248DemoSnippet = demoSource.slice(
-      demoSource.indexOf('showDemoOnlyFeedback'),
-      demoSource.indexOf('export const RESULT_UI_STATE_PREVIEW_LINKS'),
-    );
-
-    expect(phase248DemoSnippet).toContain("setAttribute('role', 'status')");
-    expect(phase248DemoSnippet).not.toMatch(/\bfetch\s*\(/);
-    expect(phase248DemoSnippet).not.toMatch(FORBIDDEN_STORAGE);
-    expect(phase248DemoSnippet).not.toMatch(FORBIDDEN_TRACKING);
+    expect(demoSource).not.toContain('showDemoOnlyFeedback');
+    expect(demoSource).not.toContain("setAttribute('aria-atomic', 'true')");
+    expect(demoSource).not.toMatch(/\bfetch\s*\(/);
+    expect(demoSource).not.toMatch(FORBIDDEN_STORAGE);
+    expect(demoSource).not.toMatch(FORBIDDEN_TRACKING);
   });
 
   it('reviews Phase 248 CSS as visual/a11y only', async () => {

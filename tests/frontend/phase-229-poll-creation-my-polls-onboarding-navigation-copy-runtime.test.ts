@@ -201,7 +201,7 @@ describe('Phase 229 poll creation my polls onboarding navigation copy runtime', 
       credentials: 'same-origin',
     });
 
-    expect(createPollSource).toContain('submitCreatePollDemo');
+    expect(createPollSource).not.toContain('submitCreatePollDemo');
     expect(createPollSource).toContain("fetchImpl('/creator/polls'");
     expect(myPollsSource).toContain("fetchImpl('/creator/polls'");
     expect(createPollSource).not.toMatch(FORBIDDEN_STORAGE);

@@ -52,26 +52,19 @@ async function loadModule(relativePath: string) {
 }
 
 describe('Phase 165 public creator poll creation flow review checkpoint', () => {
-  it('keeps static showcase and live creator flow separated via parseLiveApiMode', async () => {
+  it('keeps create flow on the live creator path without a demo submit', async () => {
     const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
-    const { submitCreatePollDemo } = await loadModule('public/frontend/create-poll-page.js');
+    const createPoll = await loadModule('public/frontend/create-poll-page.js');
     const createSource = await readFile(
       join(process.cwd(), 'public/frontend/create-poll-page.js'),
       'utf8',
     );
-    const fetchImpl = vi.fn();
 
     expect(parseLiveApiMode('')).toBe(false);
     expect(parseLiveApiMode('?nav=guest')).toBe(false);
     expect(parseLiveApiMode('?live=1')).toBe(true);
     expect(parseLiveApiMode('?live=0')).toBe(false);
-
-    const demo = submitCreatePollDemo({
-      formValues: { title: '示範問卷', description: '說明', options: ['甲', '乙'] },
-    });
-    expect(demo.poll_id).toBe('demo');
-    expect(demo.status).toBe('demo_static');
-    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(createPoll.submitCreatePollDemo).toBeUndefined();
 
     expect(createSource).not.toContain('parseLiveApiMode');
     expect(createSource).toMatch(/await ensureCreatorSessionForLiveMode\(\{/);

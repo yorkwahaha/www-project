@@ -109,7 +109,6 @@ const SYNC_MOUNT_CONTRACTS: Record<string, string[]> = {
   'public/my-polls.html': [
     'id="my-polls-page-banner"',
     'id="my-polls-page-lead"',
-    'data-mock-dashboard="true"',
   ],
 };
 

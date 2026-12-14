@@ -7,6 +7,12 @@
 > 站內連結全改無參數路徑，文案改為登入後建立）；E2E 改走建立頁 UI 表單建立問卷。
 > 並修掉 E2E 抓到的真 bug：`#poll-description:empty {display:none}` 使描述欄位永遠不可見。
 > 下方「分階段退場計畫」14B 內容即已落地範圍；14C/14D 尚未做。
+>
+> 狀態更新（14C 已完成）：demo slug 頁面路由退場（`/vote/demo` 等回 400）、
+> vote/result/create 的 demoOnly 假資料路徑與 `submitCreatePollDemo` 已刪、
+> my-polls 靜態 mock 儀表板退場、demo 身分標頭（`X-User-Id` 注入與種子 voter）退場
+> （一律走 same-origin session）、`demo:public:local` 改 production 模式＋ephemeral 憑證。
+> 保留至 14D：`ui_state` 預覽系統、demo nav switch、`parseLiveApiMode` 相容匯出。
 
 ## 現況盤點（2026-12-14 量測， occurrences 計數）
 

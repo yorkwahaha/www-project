@@ -104,7 +104,7 @@ describe('Phase 230 poll creation my polls onboarding navigation copy runtime re
     expect(createPollSource).toContain('syncCreatePollPageOnboardingCopy');
     expect(createPollSource).not.toContain('parseLiveApiMode');
     expect(createPollSource).toContain("fetchImpl('/creator/polls'");
-    expect(createPollSource).toContain('submitCreatePollDemo');
+    expect(createPollSource).not.toContain('submitCreatePollDemo');
     expect(createPollSource).not.toMatch(FORBIDDEN_STORAGE);
 
     expect(parseLiveApiMode('?live=1')).toBe(true);

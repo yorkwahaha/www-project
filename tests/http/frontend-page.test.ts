@@ -215,7 +215,7 @@ describe('frontend static routes', () => {
     });
   });
 
-  it('serves demo slug vote and result pages without treating them as API ids', async () => {
+  it('rejects the retired demo slug on vote and result page routes', async () => {
     const server = createHttpServer({
       pollService: createPollService(createInMemoryPollRepository()),
     });
@@ -224,10 +224,8 @@ describe('frontend static routes', () => {
       const votePage = await fetch(`${baseUrl}/vote/demo`);
       const resultPage = await fetch(`${baseUrl}/results/demo`);
 
-      expect(votePage.status).toBe(200);
-      expect(resultPage.status).toBe(200);
-      expect(await votePage.text()).toContain('vote-page.js');
-      expect(await resultPage.text()).toContain('result-page.js');
+      expect(votePage.status).toBe(400);
+      expect(resultPage.status).toBe(400);
     });
   });
 

@@ -151,20 +151,18 @@ describe('Phase 239 public poll card metadata layout polish', () => {
     expect(css).toContain('.mvp-poll-card-status-row');
   });
 
-  it('aligns my-polls mock dashboard status and time columns', async () => {
+  it('keeps my-polls mock dashboard retired while live cards keep poll-card helpers', async () => {
     const myPollsHtml = await readFile(join(process.cwd(), 'public/my-polls.html'), 'utf8');
     const myPollsSource = await readFile(
       join(process.cwd(), 'public/frontend/my-polls-page.js'),
       'utf8',
     );
-    const css = await readFile(join(process.cwd(), 'public/frontend/public-mvp.css'), 'utf8');
 
-    expect(myPollsHtml).toContain('mvp-poll-card-status-row');
-    expect(myPollsHtml).toContain('mvp-poll-card-time-cell');
+    expect(myPollsHtml).not.toContain('mvp-dash-table');
+    expect(myPollsHtml).not.toContain('data-mock-dashboard');
     expect(myPollsSource).toContain("from './public-poll-card.js'");
     expect(myPollsSource).toContain('appendPublicPollCardStatusRow');
     expect(myPollsSource).toContain('formatPublicPollCardCloseTimeLabel');
-    expect(css).toContain('.mvp-dash-table .mvp-poll-card-time-cell');
   });
 
   it('keeps explore feed allowlist and fetch contract unchanged', async () => {

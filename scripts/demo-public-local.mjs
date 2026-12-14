@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import {
   LOCAL_TEST_DATABASE_URL,
@@ -8,10 +9,12 @@ import {
   startLocalTestPg,
 } from './local-test-pg.mjs';
 import {
-  LOCAL_DEMO_VOTER_B_ID,
-  LOCAL_DEMO_VOTER_ID,
+  LOCAL_DEMO_READ_TOKEN,
+  LOCAL_DEMO_USER_A_ID,
+  LOCAL_DEMO_USER_B_ID,
   localDemoAdminCredentialsJson,
-  seedLocalPublicDemoData,
+  localDemoUserCredentialsJson,
+  seedLocalDemoAdmin,
 } from './local-public-demo-fixtures.mjs';
 
 const { Client } = pg;
@@ -20,8 +23,11 @@ assertLocalTestDatabaseUrl();
 
 const port = Number(process.env.PORT ?? 3000);
 const baseUrl = `http://127.0.0.1:${port}`;
+// Ephemeral local-only invite tokens (printed once, valid 7 days).
+const tokenA = randomBytes(32).toString('base64url');
+const tokenB = randomBytes(32).toString('base64url');
 
-console.log('WWW Project — local public MVP demo');
+console.log('WWW Project — local public MVP demo (production-mode login)');
 console.log(`Database: ${LOCAL_TEST_DATABASE_URL} (refuses non-www_test)`);
 console.log('');
 
@@ -35,15 +41,17 @@ let server;
 let closePool;
 
 try {
-  await seedLocalPublicDemoData(client);
-  console.log('Seeded local demo users (official trust for voting):');
-  console.log(`  Voter A (default on 127.0.0.1 vote page): ${LOCAL_DEMO_VOTER_ID}`);
-  console.log(`  Voter B (second browser / incognito):       ${LOCAL_DEMO_VOTER_B_ID}`);
-  console.log('Admin registry: fake read-only token (not committed to git).');
-  console.log('');
+  await seedLocalDemoAdmin(client);
 
+  process.env.APP_ENV = 'production';
   process.env.DATABASE_URL = LOCAL_TEST_DATABASE_URL;
   process.env.ADMIN_AUTH_CREDENTIALS_JSON = localDemoAdminCredentialsJson();
+  process.env.USER_AUTH_CREDENTIALS_JSON = localDemoUserCredentialsJson([
+    { userId: LOCAL_DEMO_USER_A_ID, token: tokenA },
+    { userId: LOCAL_DEMO_USER_B_ID, token: tokenB },
+  ]);
+  process.env.LOGIN_SESSION_ALLOWED_ORIGINS_JSON = JSON.stringify([baseUrl]);
+  process.env.CREATOR_SESSION_ALLOWED_ORIGINS_JSON = JSON.stringify([baseUrl]);
   process.env.PORT = String(port);
 
   const { createApp } = await import('../dist/app.js');
@@ -65,9 +73,15 @@ try {
   });
 
   console.log(`Open: ${baseUrl}/`);
-  console.log('Flow: / → /polls/new → vote link → /results/:pollId');
+  console.log('Local-only demo invite credentials (7 days, do not share):');
+  console.log(`  User A token: ${tokenA}`);
+  console.log(`  User B token: ${tokenB}`);
+  console.log(`  Admin (read-only /admin): ${LOCAL_DEMO_READ_TOKEN}`);
   console.log('');
-  console.log('CSS: GET /frontend/public-mvp.css (lightweight skeleton, not a full design system).');
+  console.log('Flow: /registration (token A) -> /login (same token) -> /polls/new -> success links');
+  console.log('Second voter: incognito window -> /registration + /login with token B (voting stays paused in this build).');
+  console.log('If registration says already registered (earlier demo run), just log in with the token above.');
+  console.log('');
   console.log('Stop: Ctrl+C in this terminal.');
   console.log('');
 

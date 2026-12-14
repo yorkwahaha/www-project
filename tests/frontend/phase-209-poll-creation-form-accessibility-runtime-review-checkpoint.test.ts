@@ -83,17 +83,8 @@ describe('Phase 209 poll creation form accessibility runtime review checkpoint',
       'utf8',
     );
 
-    const created = createPoll.submitCreatePollDemo({
-      formValues: {
-        title: '示範標題',
-        description: '',
-        options: ['A', 'B'],
-      },
-    });
-
-    expect(created.poll_id).toBe('demo');
-    expect(created.status).toBe('demo_static');
-    expect(createPollSource).toContain('submitCreatePollDemo');
+    expect(createPoll.submitCreatePollDemo).toBeUndefined();
+    expect(createPollSource).not.toContain('submitCreatePollDemo');
     expect(createPollSource).toMatch(/const created = await submitCreatePoll\(\{/);
     expect(createPollSource).not.toContain('parseLiveApiMode');
     expect(createPollSource).toContain('ensureCreatorSessionForLiveMode');

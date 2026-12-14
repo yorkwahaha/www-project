@@ -10,7 +10,7 @@
 
 **Phase 69 建議入口：** 測試者請先讀 [`www-project-phase-69-mvp-demo-release-readiness-handoff-v1.md`](./www-project-phase-69-mvp-demo-release-readiness-handoff-v1.md)（啟動→操作順序→release readiness checklist）；本文件提供 demo 腳本與產品規則，不重複 Phase 69 的 checklist 細節。
 
-**實作性質：** Public MVP 前台以 **HTML + 共用 CSS/JS** 為主；多數預設路由仍為 **靜態／mock 展示**。`GET /explore` 為 **live** freshness-only 列表（`GET /polls/feed`）。**即時**建立／發起者 lifecycle 請用 `?live=1`、`?creator=1`（MVP dev，非 production 登入）。真實登入、通知／信任分／回饋持久化、榜單／個人化 feed **尚未實作**（見 §H）。
+**實作性質：** Public MVP 前台以 **HTML + 共用 CSS/JS** 為主；多數預設路由仍為 **靜態／mock 展示**。`GET /explore` 為 **live** freshness-only 列表（`GET /polls/feed`）。**即時**建立／發起者 lifecycle 請先登入後使用 `/polls/new`、`/my-polls`（第十四批起預設即時模式；`?live=1` 參數保留接受但不再切換）。真實登入、通知／信任分／回饋持久化、榜單／個人化 feed **尚未實作**（見 §H）。
 
 ---
 

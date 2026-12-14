@@ -1,6 +1,4 @@
 import {
-  getDemoCollectingResultPayload,
-  isDemoPollRouteId,
   renderResultUiStatePreviewLinks,
 } from './public-mvp-demo.js';
 import { renderPublicUnavailableStatusBlock } from './public-unavailable-state.js';
@@ -28,7 +26,6 @@ import {
   PUBLIC_RESULTS_UNPUBLISHED_MESSAGE,
   PUBLIC_RESULTS_UNPUBLISHED_TITLE,
   PUBLIC_RESULTS_COLLECTING_STATUS_ARIA_LABEL,
-  PUBLIC_RESULTS_DEMO_READONLY_TITLE,
   PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD,
   PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD,
   PUBLIC_RESULTS_INTRO_LEAD_HINT,
@@ -558,14 +555,13 @@ function mountCreatorLifecyclePanel(
   host,
   {
     pollId,
-    demoOnly,
     apiLifecycle,
     search,
     fetchImpl,
     onRefreshResultDisplay,
   },
 ) {
-  if (demoOnly || !apiLifecycle) {
+  if (!apiLifecycle) {
     host.hidden = true;
     host.replaceChildren();
     return;
@@ -594,7 +590,6 @@ function paintResultPageFromPayload(pageContext, result) {
     pageTitle,
     creatorLifecycleHost,
     uiMockState,
-    demoOnly,
     search,
     fetchImpl,
     onRefreshResultDisplay,
@@ -605,9 +600,6 @@ function paintResultPageFromPayload(pageContext, result) {
       pageTitle.textContent = RESULTS_CANCELLED_TITLE;
     } else if (uiMockState === 'unpublished' || apiLifecycle === 'unpublished') {
       pageTitle.textContent = RESULTS_UNPUBLISHED_TITLE;
-    } else if (demoOnly) {
-      pageTitle.textContent = PUBLIC_RESULTS_DEMO_READONLY_TITLE;
-      syncResultsPageBrand(pageTitle.ownerDocument ?? root?.ownerDocument, PUBLIC_RESULTS_DEMO_READONLY_TITLE);
     } else {
       pageTitle.textContent = PUBLIC_RESULTS_PUBLIC_READONLY_TITLE;
       syncResultsPageBrand(
@@ -639,7 +631,6 @@ function paintResultPageFromPayload(pageContext, result) {
   if (creatorLifecycleHost) {
     mountCreatorLifecyclePanel(creatorLifecycleHost, {
       pollId,
-      demoOnly,
       apiLifecycle,
       search,
       fetchImpl,
@@ -656,7 +647,7 @@ function paintResultPageFromPayload(pageContext, result) {
       renderUiMockStatePanel(root, uiMockState);
     }
     renderResultPagePolicyExtras(root, {
-      skipGlossary: Boolean(uiMockState) || demoOnly,
+      skipGlossary: Boolean(uiMockState),
     });
   } else {
     syncResultsAggregateRevealPresentation(root, null);
@@ -691,10 +682,7 @@ export function renderResultRefreshFailureNotice(root) {
  * @returns {Promise<{ refreshed: boolean }>}
  */
 export async function refreshResultPageDisplay(pageContext) {
-  const { pollId, demoOnly, root, fetchImpl = globalThis.fetch } = pageContext;
-  if (demoOnly) {
-    return { refreshed: true };
-  }
+  const { pollId, root, fetchImpl = globalThis.fetch } = pageContext;
   try {
     const result = await loadResultDisplay({ pollId, fetchImpl });
     paintResultPageFromPayload(pageContext, result);
@@ -720,11 +708,7 @@ export function renderResultPageNav(root, pollId) {
   }
 }
 
-function resolveResultsReadonlyTitle(pathname) {
-  const pollId = getPollIdFromResultPath(pathname);
-  if (pollId && isDemoPollRouteId(pollId)) {
-    return PUBLIC_RESULTS_DEMO_READONLY_TITLE;
-  }
+function resolveResultsReadonlyTitle() {
   return PUBLIC_RESULTS_PUBLIC_READONLY_TITLE;
 }
 
@@ -753,18 +737,13 @@ export function syncResultsPageSectionHeadings(
   syncResultsPageBrand(documentObject, readonlyTitle);
 }
 
-export function syncResultsPageLeadParagraphs(
-  documentObject,
-  { demoOnly = false } = {},
-) {
+export function syncResultsPageLeadParagraphs(documentObject) {
   if (typeof documentObject.getElementById !== 'function') {
     return;
   }
   const demoIntro = documentObject.getElementById('results-page-demo-intro');
   if (demoIntro) {
-    demoIntro.textContent = demoOnly
-      ? PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD
-      : PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD;
+    demoIntro.textContent = PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD;
   }
 }
 
@@ -788,10 +767,10 @@ export function syncResultsOnboardingNavigationHints(documentObject, { pollId } 
 
 export function syncResultsPageOnboardingCopy(
   documentObject,
-  { demoOnly = false, pollId = null, windowObject = globalThis.window } = {},
+  { pollId = null, windowObject = globalThis.window } = {},
 ) {
   syncResultsPageSectionHeadings(documentObject, windowObject);
-  syncResultsPageLeadParagraphs(documentObject, { demoOnly });
+  syncResultsPageLeadParagraphs(documentObject);
   syncResultsOnboardingNavigationHints(documentObject, { pollId });
 }
 
@@ -870,8 +849,7 @@ export async function bootstrapResultPage({
     return;
   }
 
-  const demoOnly = isDemoPollRouteId(pollId);
-  syncResultsPageOnboardingCopy(documentObject, { demoOnly, pollId, windowObject });
+  syncResultsPageOnboardingCopy(documentObject, { pollId, windowObject });
   if (statePreviewLinks) {
     renderResultUiStatePreviewLinks(statePreviewLinks, pollId);
     statePreviewLinks.hidden = false;
@@ -888,9 +866,7 @@ export async function bootstrapResultPage({
   markRegionBusy(root, true);
 
   try {
-    const result = demoOnly
-      ? getDemoCollectingResultPayload()
-      : await loadResultDisplay({ pollId, fetchImpl });
+    const result = await loadResultDisplay({ pollId, fetchImpl });
     if (errorPanel) {
       errorPanel.hidden = true;
       errorPanel.replaceChildren();
@@ -902,7 +878,6 @@ export async function bootstrapResultPage({
       pageTitle,
       creatorLifecycleHost,
       uiMockState,
-      demoOnly,
       search: windowObject.location.search,
       fetchImpl,
       onRefreshResultDisplay: null,
@@ -920,28 +895,20 @@ export async function bootstrapResultPage({
   }
 
   if (publicNoticesRoot) {
-    if (demoOnly) {
+    try {
+      const notices = await loadPublicNotices({ pollId, fetchImpl });
+      renderPublicNotices(publicNoticesRoot, notices);
+    } catch {
       renderPublicNotices(publicNoticesRoot, { notices: [] });
-    } else {
-      try {
-        const notices = await loadPublicNotices({ pollId, fetchImpl });
-        renderPublicNotices(publicNoticesRoot, notices);
-      } catch {
-        renderPublicNotices(publicNoticesRoot, { notices: [] });
-      }
     }
   }
 
   if (publicGovernanceEventsRoot) {
-    if (demoOnly) {
+    try {
+      const events = await loadPublicGovernanceEvents({ pollId, fetchImpl });
+      renderPublicGovernanceEvents(publicGovernanceEventsRoot, events);
+    } catch {
       renderPublicGovernanceEvents(publicGovernanceEventsRoot, { events: [] });
-    } else {
-      try {
-        const events = await loadPublicGovernanceEvents({ pollId, fetchImpl });
-        renderPublicGovernanceEvents(publicGovernanceEventsRoot, events);
-      } catch {
-        renderPublicGovernanceEvents(publicGovernanceEventsRoot, { events: [] });
-      }
     }
   }
 

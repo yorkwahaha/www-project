@@ -10,11 +10,11 @@ async function loadPublicMvpUiModule() {
 }
 
 describe('public MVP UI helpers', () => {
-  it('accepts demo slug on public page routes only', async () => {
-    const { isPublicMvpPagePollId, PUBLIC_MVP_DEMO_POLL_SLUG } =
-      await loadPublicMvpUiModule();
-    expect(PUBLIC_MVP_DEMO_POLL_SLUG).toBe('demo');
-    expect(isPublicMvpPagePollId('demo')).toBe(true);
+  it('accepts only UUID poll ids on public page routes (demo slug retired)', async () => {
+    const ui = await loadPublicMvpUiModule();
+    const { isPublicMvpPagePollId } = ui;
+    expect(ui.PUBLIC_MVP_DEMO_POLL_SLUG).toBeUndefined();
+    expect(isPublicMvpPagePollId('demo')).toBe(false);
     expect(
       isPublicMvpPagePollId('11111111-1111-4111-8111-111111111111'),
     ).toBe(true);
@@ -157,41 +157,11 @@ describe('public MVP UI helpers', () => {
     expect(prompt).toHaveBeenCalled();
   });
 
-  it('uses seeded demo voter id on localhost only', async () => {
-    const {
-      LOCAL_DEMO_VOTER_B_USER_ID,
-      LOCAL_DEMO_VOTER_USER_ID,
-      resolvePublicMvpUserId,
-    } = await loadPublicMvpUiModule();
+  it('does not expose seeded demo voter identities', async () => {
+    const ui = await loadPublicMvpUiModule();
 
-    const originalLocation = globalThis.location;
-    Object.defineProperty(globalThis, 'location', {
-      configurable: true,
-      value: {
-        hostname: '127.0.0.1',
-        search: '',
-      },
-    });
-    try {
-      expect(resolvePublicMvpUserId(() => 'random-id')).toBe(LOCAL_DEMO_VOTER_USER_ID);
-      Object.defineProperty(globalThis, 'location', {
-        configurable: true,
-        value: {
-          hostname: '127.0.0.1',
-          search: '?demoVoter=b',
-        },
-      });
-      expect(resolvePublicMvpUserId(() => 'random-id')).toBe(LOCAL_DEMO_VOTER_B_USER_ID);
-      Object.defineProperty(globalThis, 'location', {
-        configurable: true,
-        value: { hostname: 'example.com', search: '' },
-      });
-      expect(resolvePublicMvpUserId(() => 'random-id')).toBe('random-id');
-    } finally {
-      Object.defineProperty(globalThis, 'location', {
-        configurable: true,
-        value: originalLocation,
-      });
-    }
+    expect(ui.LOCAL_DEMO_VOTER_USER_ID).toBeUndefined();
+    expect(ui.LOCAL_DEMO_VOTER_B_USER_ID).toBeUndefined();
+    expect(ui.resolvePublicMvpUserId).toBeUndefined();
   });
 });

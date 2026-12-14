@@ -1,4 +1,3 @@
-import { isPublicDemoChromeAllowed } from './public-mvp-ui.js';
 import { POLL_REPORT_REASON_OPTIONS } from './poll-report.js';
 import { fetchJuryAssignment, mountPollJury } from './poll-jury.js';
 
@@ -18,20 +17,6 @@ function reasonLabel(reasonCode) {
   );
 }
 
-function demoHeaders(userId, hostname) {
-  const headers = {
-    'Content-Type': 'application/json',
-  };
-  if (
-    typeof userId === 'string' &&
-    userId.trim() !== '' &&
-    isPublicDemoChromeAllowed(hostname)
-  ) {
-    headers['X-User-Id'] = userId;
-  }
-  return headers;
-}
-
 export async function fetchUserJuryAssignments({
   userId,
   fetchImpl = globalThis.fetch,
@@ -41,7 +26,7 @@ export async function fetchUserJuryAssignments({
   try {
     response = await fetchImpl('/jury-assignments', {
       method: 'GET',
-      headers: demoHeaders(userId, hostname),
+      headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
     });
   } catch {
@@ -72,7 +57,7 @@ export async function fetchPollContext({
   try {
     response = await fetchImpl(`/polls/${encodeURIComponent(pollId)}`, {
       method: 'GET',
-      headers: demoHeaders(userId, hostname),
+      headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
     });
   } catch {

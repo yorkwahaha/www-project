@@ -10,14 +10,8 @@ import * as PAGE_COPY from './public-page-copy.js';
 export const POLL_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Demo slug allowed on public HTML routes only (not backend poll APIs). */
-export const PUBLIC_MVP_DEMO_POLL_SLUG = 'demo';
-
 export function isPublicMvpPagePollId(pollId) {
-  return (
-    POLL_ID_PATTERN.test(pollId) ||
-    pollId === PUBLIC_MVP_DEMO_POLL_SLUG
-  );
+  return POLL_ID_PATTERN.test(pollId);
 }
 
 export const VOTE_PAGE_LOAD_FAILURE = '目前無法載入問卷，請稍後再試。';
@@ -1469,12 +1463,6 @@ export {
   PUBLIC_KEYBOARD_FOCUS_SELECTOR_MAP,
 } from './public-keyboard-focus-a11y.js';
 
-/** Fake local-only voter UUID; must exist in DB with trust_level=official when using demo:public:local. */
-export const LOCAL_DEMO_VOTER_USER_ID = '44444444-4444-4444-8444-444444444444';
-
-/** Second local demo voter for a second browser session (still localhost-only header). */
-export const LOCAL_DEMO_VOTER_B_USER_ID = '55555555-5555-5555-8555-555555555555';
-
 export function isLocalDemoHostname(hostname) {
   return hostname === '127.0.0.1' || hostname === 'localhost';
 }
@@ -1490,18 +1478,5 @@ export function isPublicDemoChromeAllowed(hostname = globalThis.location?.hostna
   return isLocalDemoHostname(hostname);
 }
 
-/**
- * On 127.0.0.1 / localhost only, use seeded demo voter id so manual npm/demo voting works.
- * Production hosts keep random runtime UUID (no durable storage).
- */
-export function resolvePublicMvpUserId(uuidFactory = () => globalThis.crypto.randomUUID()) {
-  const hostname = globalThis.location?.hostname;
-  if (hostname && isLocalDemoHostname(hostname)) {
-    const params = new URLSearchParams(globalThis.location?.search ?? '');
-    if (params.get('demoVoter') === 'b') {
-      return LOCAL_DEMO_VOTER_B_USER_ID;
-    }
-    return LOCAL_DEMO_VOTER_USER_ID;
-  }
-  return uuidFactory();
-}
+// Batch 14C: seeded demo voter identities are retired. Browser identity
+// comes only from the same-origin session on every host.

@@ -193,7 +193,7 @@ describe('Phase 169 public MVP full-flow smoke checkpoint', () => {
     expect(registration).toContain('data-login-state-read="disabled"');
     expect(explore).toContain('data-explore-feed="freshness-only"');
     expect(createPoll).toContain('/frontend/create-poll-page.js');
-    expect(myPolls).toContain('data-mock-dashboard="true"');
+    expect(myPolls).not.toContain('data-mock-dashboard="true"');
     expect(faq).toContain('/trust-levels');
     expect(trust).toContain('草案');
   });
@@ -312,9 +312,9 @@ describe('Phase 169 public MVP full-flow smoke checkpoint', () => {
     );
   });
 
-  it('keeps create poll static demo separated from ?live=1 creator flow', async () => {
+  it('keeps create poll on the live creator flow without a demo submit path', async () => {
     const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
-    const { submitCreatePollDemo } = await loadModule('public/frontend/create-poll-page.js');
+    const createPoll = await loadModule('public/frontend/create-poll-page.js');
     const createSource = await readFile(
       join(process.cwd(), 'public/frontend/create-poll-page.js'),
       'utf8',
@@ -322,13 +322,10 @@ describe('Phase 169 public MVP full-flow smoke checkpoint', () => {
 
     expect(parseLiveApiMode('')).toBe(false);
     expect(parseLiveApiMode('?live=1')).toBe(true);
-    const demo = submitCreatePollDemo({
-      formValues: { title: '示範', description: '說明', options: ['甲', '乙'] },
-    });
-    expect(demo.status).toBe('demo_static');
+    expect(createPoll.submitCreatePollDemo).toBeUndefined();
     expect(createSource).not.toContain('parseLiveApiMode');
     expect(createSource).toContain('ensureCreatorSessionForLiveMode');
-    expect(createSource).toContain('submitCreatePollDemo');
+    expect(createSource).not.toContain('submitCreatePollDemo');
   });
 
   it('keeps my-polls creator list on creator_session local/demo/test only', async () => {
@@ -344,7 +341,7 @@ describe('Phase 169 public MVP full-flow smoke checkpoint', () => {
     expect(myPollsHtml).toContain('管理你實際建立的問卷');
     expect(myPollsHtml).not.toContain('creator_session');
     expect(myPollsSource).toContain('/creator/polls');
-    expect(myPollsSource).toContain('data-mock-dashboard');
+    expect(myPollsSource).not.toContain('data-mock-dashboard');
     expect(myPollsSource).toContain('data-live-owned-list');
     expect(myPollsSource).not.toMatch(/\/users\/me/i);
   });

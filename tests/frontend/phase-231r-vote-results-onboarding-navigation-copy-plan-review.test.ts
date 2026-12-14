@@ -102,7 +102,7 @@ describe('Phase 231-R vote results onboarding navigation copy plan review', () =
     };
 
     resultPage.syncResultsPageLeadParagraphs(documentObject, { demoOnly: true });
-    expect(demoIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD);
+    expect(demoIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD);
 
     resultPage.syncResultsPageLeadParagraphs(documentObject, { demoOnly: false });
     expect(demoIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD);

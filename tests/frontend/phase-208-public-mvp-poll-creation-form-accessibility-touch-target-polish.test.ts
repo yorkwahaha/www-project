@@ -90,17 +90,8 @@ describe('Phase 208 public MVP poll creation form accessibility / touch target p
       'utf8',
     );
 
-    const created = createPoll.submitCreatePollDemo({
-      formValues: {
-        title: '示範標題',
-        description: '',
-        options: ['A', 'B'],
-      },
-    });
-
-    expect(created.poll_id).toBe('demo');
-    expect(created.status).toBe('demo_static');
-    expect(createPollSource).toContain('submitCreatePollDemo');
+    expect(createPoll.submitCreatePollDemo).toBeUndefined();
+    expect(createPollSource).not.toContain('submitCreatePollDemo');
     expect(createPollSource).not.toMatch(FORBIDDEN_STORAGE);
   });
 

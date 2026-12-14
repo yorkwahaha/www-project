@@ -141,7 +141,7 @@ describe('Phase 216 explore vote results state copy runtime review checkpoint', 
       },
       { demoOnly: true },
     );
-    expect(demoIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD);
+    expect(demoIntro.textContent).toBe(publicUi.PUBLIC_RESULTS_PAGE_LIVE_INTRO_LEAD);
 
     const liveIntro = { textContent: '' };
     results.syncResultsPageLeadParagraphs(
@@ -155,7 +155,7 @@ describe('Phase 216 explore vote results state copy runtime review checkpoint', 
 
     expect(resultSource).toContain('renderResultDisplay');
     expect(resultSource).toContain('resolveResultRenderMode');
-    expect(resultSource).toContain('syncResultsPageLeadParagraphs(documentObject, { demoOnly })');
+    expect(resultSource).toContain('syncResultsPageLeadParagraphs(documentObject)');
     expect(results.RESULTS_COLLECTING_SUMMARY).toContain('不顯示');
     expect(results.RESULTS_COLLECTING_SUMMARY).not.toMatch(/raw_count|\d+%|第\s*\d+\s*名/i);
   });

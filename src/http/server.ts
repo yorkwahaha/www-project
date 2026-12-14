@@ -60,11 +60,8 @@ export type { AdminCorrectionServices } from './admin-routes.js';
 const POLL_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Demo slug for public HTML vote/result pages only (not poll APIs). */
-const PUBLIC_MVP_DEMO_POLL_SLUG = 'demo';
-
 function isPublicMvpPagePollId(pollId: string): boolean {
-  return POLL_ID_PATTERN.test(pollId) || pollId === PUBLIC_MVP_DEMO_POLL_SLUG;
+  return POLL_ID_PATTERN.test(pollId);
 }
 
 function hasValidMetricsToken(req: IncomingMessage, expectedToken: string): boolean {

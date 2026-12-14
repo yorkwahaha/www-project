@@ -24,7 +24,7 @@ describe('G0 public demo chrome guard', () => {
     expect(isPublicDemoChromeAllowed('www.whatwewonder.example')).toBe(false);
   });
 
-  it('uses live vote reminder for real poll ids and demo reminder otherwise', async () => {
+  it('uses live vote reminder for all poll ids', async () => {
     const votePage = await loadVotePage();
     const ui = await loadUi();
     const reminder = { textContent: '' };
@@ -35,10 +35,10 @@ describe('G0 public demo chrome guard', () => {
     };
 
     votePage.syncVotePageLeadParagraphs(documentObject);
-    expect(reminder.textContent).toBe(ui.PUBLIC_VOTE_PAGE_REMINDER_LEAD);
+    expect(reminder.textContent).toBe(ui.PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD);
 
     votePage.syncVotePageLeadParagraphs(documentObject, { pollId: 'demo' });
-    expect(reminder.textContent).toBe(ui.PUBLIC_VOTE_PAGE_REMINDER_LEAD);
+    expect(reminder.textContent).toBe(ui.PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD);
 
     votePage.syncVotePageLeadParagraphs(documentObject, {
       pollId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',

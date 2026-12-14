@@ -241,8 +241,7 @@ describe('Phase 139 public success / completion state polish', () => {
     for (const message of [
       votePage.VOTE_SUCCESS_MESSAGE,
       votePage.VOTE_SUCCESS_STATUS_MESSAGE,
-      votePage.VOTE_DEMO_SUCCESS_STATUS_MESSAGE,
-    ]) {
+          ]) {
       expect(message).not.toMatch(FORBIDDEN_INTERNAL_COPY);
       expect(message).not.toMatch(FORBIDDEN_OUTCOME_COPY);
       expect(message).not.toMatch(/option|eligibility|shard|token/i);

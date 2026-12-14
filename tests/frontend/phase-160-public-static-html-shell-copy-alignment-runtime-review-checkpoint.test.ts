@@ -110,7 +110,7 @@ describe('Phase 160 public static HTML shell copy alignment runtime review check
     const myPolls = await loadModule('public/frontend/my-polls-page.js');
     const myPollsHtml = await readFile(join(process.cwd(), 'public/my-polls.html'), 'utf8');
 
-    expect(myPollsHtml).toContain(publicUi.PUBLIC_MY_POLLS_LOCKED_ROW_INLINE_NOTE);
+    expect(myPollsHtml).not.toContain(publicUi.PUBLIC_MY_POLLS_LOCKED_ROW_INLINE_NOTE);
     expect(myPollsHtml).toContain('id="my-polls-creator-side-note"');
 
     const sidePanelNote = { textContent: '' };
@@ -159,7 +159,7 @@ describe('Phase 160 public static HTML shell copy alignment runtime review check
     expect(voteSource).not.toMatch(/mvp-form-hint-list/);
   });
 
-  it('uses PUBLIC_RESULTS_DEMO_READONLY_TITLE safely for /results/demo brand and h1', async () => {
+  it('uses PUBLIC_RESULTS_PUBLIC_READONLY_TITLE for all result routes', async () => {
     const publicUi = await loadModule('public/frontend/public-mvp-ui.js');
     const results = await loadModule('public/frontend/result-page.js');
     const resultSource = stripJsComments(
@@ -167,7 +167,7 @@ describe('Phase 160 public static HTML shell copy alignment runtime review check
     );
 
     expect(resultSource).toContain('resolveResultsReadonlyTitle');
-    expect(resultSource).toContain('PUBLIC_RESULTS_DEMO_READONLY_TITLE');
+    expect(resultSource).not.toContain('PUBLIC_RESULTS_DEMO_READONLY_TITLE');
     expect(resultSource).toContain('syncResultsPageBrand');
 
     const pageTitle = { textContent: '', getAttribute: () => null };
@@ -180,8 +180,8 @@ describe('Phase 160 public static HTML shell copy alignment runtime review check
       },
       { location: { pathname: '/results/demo' } },
     );
-    expect(pageTitle.textContent).toBe(publicUi.PUBLIC_RESULTS_DEMO_READONLY_TITLE);
-    expect(brand.textContent).toBe(publicUi.PUBLIC_RESULTS_DEMO_READONLY_TITLE);
+    expect(pageTitle.textContent).toBe(publicUi.PUBLIC_RESULTS_PUBLIC_READONLY_TITLE);
+    expect(brand.textContent).toBe(publicUi.PUBLIC_RESULTS_PUBLIC_READONLY_TITLE);
 
     const publicPageTitle = { textContent: '', getAttribute: () => null };
     const publicBrand = { textContent: '' };

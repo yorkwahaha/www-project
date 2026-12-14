@@ -1,15 +1,9 @@
 import {
-  DEMO_POLL_SLUG,
-  buildDemoResultPath,
-  buildDemoVotePath,
-} from './public-mvp-demo.js';
-import {
   announceToStatusRegion,
   focusFirstFocusable,
   PUBLIC_CTA_GO_TO_MY_POLLS_LABEL,
   PUBLIC_CTA_GO_TO_VOTE_PAGE_LABEL,
   PUBLIC_CTA_VIEW_COLLECTING_RESULTS_LABEL,
-  PUBLIC_CREATE_POLL_DEMO_PANEL_LEAD,
   PUBLIC_CREATE_POLL_DEMO_SUBMIT_LABEL,
   PUBLIC_CREATE_POLL_DEMO_SUCCESS_MESSAGE,
   PUBLIC_CREATE_POLL_FAILURE_MESSAGE,
@@ -125,16 +119,6 @@ export function normalizeCreatePollForm({ title, description = '', options, fina
   };
 }
 
-export function submitCreatePollDemo({ formValues }) {
-  const normalized = normalizeCreatePollForm(formValues);
-  return {
-    poll_id: DEMO_POLL_SLUG,
-    status: 'demo_static',
-    title: normalized.title,
-    created_at: new Date().toISOString(),
-  };
-}
-
 export async function submitCreatePoll({
   formValues,
   fetchImpl = globalThis.fetch,
@@ -175,10 +159,6 @@ export async function submitCreatePoll({
 }
 
 export function renderCreatePollSuccess(root, created, options = {}) {
-  if (options.demoStatic) {
-    renderCreatePollDemoSuccess(root);
-    return;
-  }
   renderPollSharePanel(root, created.poll_id, options);
   if (options.skipCreatorControls) {
     return;
@@ -198,36 +178,6 @@ export function renderCreatePollSuccess(root, created, options = {}) {
     fetchImpl: options.fetchImpl,
     flowContext: 'create',
   });
-}
-
-export function renderCreatePollDemoSuccess(root) {
-  root.replaceChildren();
-  root.hidden = false;
-  root.setAttribute('role', 'region');
-  root.setAttribute('aria-label', PUBLIC_CREATE_POLL_SUCCESS_PANEL_ARIA_LABEL);
-
-  const hint = root.ownerDocument.createElement('p');
-  hint.className = 'panel-message';
-  hint.textContent = PUBLIC_CREATE_POLL_DEMO_PANEL_LEAD;
-  root.append(hint);
-
-  const voteLink = root.ownerDocument.createElement('a');
-  voteLink.className = 'mvp-action-link';
-  voteLink.href = buildDemoVotePath();
-  voteLink.textContent = PUBLIC_CTA_GO_TO_VOTE_PAGE_LABEL;
-  root.append(voteLink);
-
-  const myPollsLink = root.ownerDocument.createElement('a');
-  myPollsLink.className = 'mvp-action-link';
-  myPollsLink.href = '/my-polls?nav=logged-in-mock';
-  myPollsLink.textContent = PUBLIC_CTA_GO_TO_MY_POLLS_LABEL;
-  root.append(myPollsLink);
-
-  const resultLink = root.ownerDocument.createElement('a');
-  resultLink.className = 'mvp-action-link mvp-action-link-muted';
-  resultLink.href = buildDemoResultPath('collecting');
-  resultLink.textContent = PUBLIC_CTA_VIEW_COLLECTING_RESULTS_LABEL;
-  root.append(resultLink);
 }
 
 /**

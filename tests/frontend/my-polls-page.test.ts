@@ -117,43 +117,6 @@ function collectText(element: {
 }
 
 describe('my polls demo page wiring', () => {
-  it('wires row actions to demo vote and result states', async () => {
-    const { wireMyPollsDemoPage } = await loadMyPollsModule();
-    const { documentObject, tbody } = createDocument();
-
-    wireMyPollsDemoPage(documentObject);
-
-    const rows = tbody.children;
-    const collectingVote = rows[0]!.children[0]!.children.find(
-      (node) =>
-        node.tagName.toLowerCase() === 'a' && node.textContent === '前往投票頁',
-    );
-    expect(collectingVote?.href).toBe('/vote/demo');
-
-    const lockedResults = rows[1]!.children[0]!.children.find(
-      (node) =>
-        node.tagName.toLowerCase() === 'a' && node.href.includes('ui_state=locked'),
-    );
-    expect(lockedResults?.href).toBe('/results/demo?ui_state=locked');
-
-    const postLockResults = rows[2]!.children[0]!.children.find((node) =>
-      node.href.includes('ui_state=post_lock'),
-    );
-    expect(postLockResults?.href).toBe('/results/demo?ui_state=post_lock');
-
-    const cancelled = rows[3]!.children[0]!.children.find((node) =>
-      node.href.includes('ui_state=cancelled'),
-    );
-    expect(cancelled?.href).toBe('/results/demo?ui_state=cancelled');
-
-    const unpublishedTexts = rows[4]!.children[0]!.children.map(
-      (node) => node.textContent,
-    );
-    expect(unpublishedTexts).toContain(
-      '此問卷已結束公開鎖定期，並由發起者下架。',
-    );
-  });
-
   it('loads live creator polls from /creator/polls without sessionStorage ownership authority', async () => {
     const { wireMyPollsDemoPage } = await loadMyPollsModule();
     const { documentObject } = createDocument();

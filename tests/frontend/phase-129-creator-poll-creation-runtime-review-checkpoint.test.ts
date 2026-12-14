@@ -70,21 +70,10 @@ describe('Phase 129 creator poll creation runtime review checkpoint', () => {
     expect(parseLiveApiMode('?live=0')).toBe(false);
   });
 
-  it('keeps static submitCreatePollDemo off creator APIs with demo poll id', async () => {
-    const { submitCreatePollDemo } = await loadCreatePollModule();
-    const fetchImpl = vi.fn();
+  it('retires submitCreatePollDemo so creation uses creator APIs only', async () => {
+    const createPoll = await loadCreatePollModule();
 
-    const created = submitCreatePollDemo({
-      formValues: {
-        title: '示範問卷',
-        description: '說明',
-        options: ['甲', '乙'],
-      },
-    });
-
-    expect(created.poll_id).toBe('demo');
-    expect(created.status).toBe('demo_static');
-    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(createPoll.submitCreatePollDemo).toBeUndefined();
   });
 
   it('limits live POST /creator/polls body to approved poll-definition fields only', async () => {

@@ -63,7 +63,7 @@ async function loadModule(relativePath: string) {
 }
 
 describe('Phase 166 public my-polls creator lifecycle UX review checkpoint', () => {
-  it('keeps static demo dashboard and live owned-list separated via parseLiveApiMode', async () => {
+  it('keeps live owned-list only with the mock dashboard retired', async () => {
     const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
     const source = await readFile(
       join(process.cwd(), 'public/frontend/my-polls-page.js'),
@@ -75,11 +75,11 @@ describe('Phase 166 public my-polls creator lifecycle UX review checkpoint', () 
     expect(parseLiveApiMode('?nav=logged-in-mock')).toBe(false);
     expect(parseLiveApiMode('?live=1')).toBe(true);
 
-    expect(html).toContain('data-mock-dashboard="true"');
+    expect(html).not.toContain('data-mock-dashboard');
+    expect(html).not.toContain('mvp-dash-table');
     expect(source).toContain('data-live-owned-list');
-    expect(source).toContain('aria-hidden');
     expect(source).toContain('void mountLiveCreatorManagePanel(documentObject)');
-    expect(source).toContain('showDemoOnlyFeedback');
+    expect(source).not.toContain('showDemoOnlyFeedback');
     expect(html).not.toContain('data-live-owned-list');
   });
 

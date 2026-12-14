@@ -220,8 +220,7 @@ describe('Phase 140 public success / completion state runtime review checkpoint'
     for (const message of [
       votePage.VOTE_SUCCESS_MESSAGE,
       votePage.VOTE_SUCCESS_STATUS_MESSAGE,
-      votePage.VOTE_DEMO_SUCCESS_STATUS_MESSAGE,
-    ]) {
+          ]) {
       expect(message).not.toMatch(/option|eligibility|shard|token|票數|百分比/i);
       expect(message).not.toMatch(FORBIDDEN_OUTCOME_COPY);
     }

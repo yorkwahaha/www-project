@@ -80,7 +80,7 @@ describe('G3 poll report UI', () => {
     ]);
   });
 
-  it('sends X-User-Id only on local demo hosts', async () => {
+  it('never sends a client-supplied X-User-Id header', async () => {
     const { submitPollReport } = await loadPollReportModule();
     const fetchImpl = vi.fn(async () => ({ ok: true }));
 
@@ -92,7 +92,7 @@ describe('G3 poll report UI', () => {
       hostname: 'localhost',
     });
 
-    expect(fetchImpl.mock.calls[0]![1].headers['X-User-Id']).toBe('demo-user');
+    expect(fetchImpl.mock.calls[0]![1].headers['X-User-Id']).toBeUndefined();
   });
 
   it('mounts a report form and vote page wires the module', async () => {

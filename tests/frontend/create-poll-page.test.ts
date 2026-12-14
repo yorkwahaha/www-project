@@ -81,46 +81,12 @@ describe('public poll creation page', () => {
     expect(JSON.stringify(fetchImpl.mock.calls)).not.toMatch(/X-User-Id|X-Display-Name/);
   });
 
-  it('demo submit returns a static poll id without calling fetch', async () => {
-    const { submitCreatePollDemo } = await loadCreatePollPageModule();
-    const fetchImpl = vi.fn();
-
-    const created = submitCreatePollDemo({
-      formValues: {
-        title: '示範問卷',
-        description: '',
-        options: ['甲', '乙'],
-      },
-    });
-
-    expect(created.poll_id).toBe('demo');
-    expect(created.status).toBe('demo_static');
-    expect(fetchImpl).not.toHaveBeenCalled();
-  });
-
   it('requires a title', async () => {
     const { normalizeCreatePollForm } = await loadCreatePollPageModule();
 
     expect(() =>
       normalizeCreatePollForm({ title: ' ', options: ['One', 'Two'] }),
     ).toThrow('請填寫問卷標題。');
-  });
-
-  it('renders demo next-step links after static create success', async () => {
-    const { renderCreatePollDemoSuccess } = await loadCreatePollPageModule();
-    const root = createDomRoot();
-
-    renderCreatePollDemoSuccess(root);
-
-    const links = root.children.filter((child) => child.tagName === 'a');
-    expect(links.map((link) => link.textContent)).toEqual([
-      '前往投票頁',
-      '前往我的問卷',
-      '查看收集中結果頁',
-    ]);
-    expect(links[0]!.href).toBe('/vote/demo');
-    expect(links[1]!.href).toBe('/my-polls?nav=logged-in-mock');
-    expect(links[2]!.href).toBe('/results/demo?ui_state=collecting');
   });
 
   it('renders vote and result links after successful creation', async () => {

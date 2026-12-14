@@ -167,3 +167,9 @@ typecheck、migrate:check（20）、check:frontend（41）exit 0；docker build 
   `/health/live` 補入 metrics pattern 白名單。明細見 `docs/batch-13-playwright-e2e-v1.md`。
 
 第十三批驗證：本機 E2E **2 passed**；`npm test` **650 檔 3,266 通過、0 跳過**；typecheck、audit（prod 0）exit 0；遠端 CI 以 push 後 run 為準。
+
+## 第十四批（2026-12-14 續）：Demo/Live 收斂評估（14A，僅文件）
+
+- 盤點 `?live=1`（public 32/tests 49）、`demoOnly`（41/36）、`ui_state`（24/20）、demo slug 與 demo chrome 標頭的影響面與檔案清單。
+- 分階段計畫：14B live-first 預設 → 14C demo slug/假 payload 退場 → 14D ui_state 可選退場；每階段獨立驗證。
+- 明細見 `docs/demo-live-convergence-assessment-v1.md`。本階段無行為變更、未 commit 前的驗證同第十三批。

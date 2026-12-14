@@ -210,7 +210,7 @@ describe('Phase 249 public share link accessibility runtime review checkpoint', 
   });
 
   it('reviews retired public-mvp-demo feedback helper as removed in batch 14C', async () => {
-    const demoSource = await readFile(join(process.cwd(), 'public/frontend/public-mvp-demo.js'), 'utf8');
+    const demoSource = await readFile(join(process.cwd(), 'public/frontend/policy-ui-placeholders.js'), 'utf8');
     expect(demoSource).not.toContain('showDemoOnlyFeedback');
     expect(demoSource).not.toContain("setAttribute('aria-atomic', 'true')");
     expect(demoSource).not.toMatch(/\bfetch\s*\(/);

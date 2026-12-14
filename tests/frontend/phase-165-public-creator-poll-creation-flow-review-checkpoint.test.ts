@@ -53,17 +53,12 @@ async function loadModule(relativePath: string) {
 
 describe('Phase 165 public creator poll creation flow review checkpoint', () => {
   it('keeps create flow on the live creator path without a demo submit', async () => {
-    const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
     const createPoll = await loadModule('public/frontend/create-poll-page.js');
     const createSource = await readFile(
       join(process.cwd(), 'public/frontend/create-poll-page.js'),
       'utf8',
     );
 
-    expect(parseLiveApiMode('')).toBe(false);
-    expect(parseLiveApiMode('?nav=guest')).toBe(false);
-    expect(parseLiveApiMode('?live=1')).toBe(true);
-    expect(parseLiveApiMode('?live=0')).toBe(false);
     expect(createPoll.submitCreatePollDemo).toBeUndefined();
 
     expect(createSource).not.toContain('parseLiveApiMode');
@@ -257,8 +252,8 @@ describe('Phase 165 public creator poll creation flow review checkpoint', () => 
       'utf8',
     );
 
-    expect(createSource).toContain("from './policy-ui-placeholders.js'");
-    expect(createSource).toContain('mountUiMockPreviewChrome');
+    expect(createSource).not.toContain("from './policy-ui-placeholders.js'");
+    expect(createSource).not.toContain('mountUiMockPreviewChrome');
     expect(createSource).not.toContain('HELP_COPY');
     expect(policySource).toContain('HELP_COPY');
   });
@@ -277,8 +272,7 @@ describe('Phase 165 public creator poll creation flow review checkpoint', () => 
     const leakageScanModules = [
       'public/frontend/create-poll-page.js',
       'public/frontend/creator-flow-copy.js',
-      'public/frontend/public-mvp-demo.js',
-    ];
+        ];
     for (const relativePath of leakageScanModules) {
       const source = stripJsComments(
         await readFile(join(process.cwd(), relativePath), 'utf8'),

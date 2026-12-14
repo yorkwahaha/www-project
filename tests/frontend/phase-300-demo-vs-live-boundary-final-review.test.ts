@@ -22,7 +22,6 @@ const PUBLIC_HTML_SHELLS = [
 ] as const;
 
 const BOUNDARY_RUNTIME_MODULES = [
-  'public/frontend/public-mvp-demo.js',
   'public/frontend/create-poll-page.js',
   'public/frontend/my-polls-page.js',
   'public/frontend/vote-page.js',
@@ -87,7 +86,6 @@ describe('Phase 300 demo vs live boundary final review', () => {
   });
 
   it('keeps poll creation on the live creator flow without a demo submit path', async () => {
-    const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
     const createPoll = await loadModule('public/frontend/create-poll-page.js');
     const createSource = await readFile(
       join(process.cwd(), 'public/frontend/create-poll-page.js'),
@@ -95,8 +93,6 @@ describe('Phase 300 demo vs live boundary final review', () => {
     );
     const createHtml = await readFile(join(process.cwd(), 'public/create-poll.html'), 'utf8');
 
-    expect(parseLiveApiMode('')).toBe(false);
-    expect(parseLiveApiMode('?live=1')).toBe(true);
     expect(createPoll.submitCreatePollDemo).toBeUndefined();
     expect(createSource).not.toContain('parseLiveApiMode');
     expect(createSource).not.toContain('submitCreatePollDemo');
@@ -107,14 +103,12 @@ describe('Phase 300 demo vs live boundary final review', () => {
   });
 
   it('keeps my-polls on the live creator-owned APIs without a mock dashboard', async () => {
-    const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
     const myPollsSource = await readFile(
       join(process.cwd(), 'public/frontend/my-polls-page.js'),
       'utf8',
     );
     const myPollsHtml = await readFile(join(process.cwd(), 'public/my-polls.html'), 'utf8');
 
-    expect(parseLiveApiMode('?live=1')).toBe(true);
     expect(myPollsSource).not.toContain('data-mock-dashboard');
     expect(myPollsSource).toContain('data-live-owned-list');
     expect(myPollsSource).toContain('/creator/polls');
@@ -125,13 +119,11 @@ describe('Phase 300 demo vs live boundary final review', () => {
   });
 
   it('keeps vote demo from submitting official votes or triggering eligibility', async () => {
-    const { isDemoPollRouteId, submitVoteDemo } = await loadModule(
-      'public/frontend/public-mvp-demo.js',
-    );
+    const demoModule = await loadModule('public/frontend/public-mvp-demo.js').catch(() => ({}));
     const voteSource = await readFile(join(process.cwd(), 'public/frontend/vote-page.js'), 'utf8');
 
-    expect(isDemoPollRouteId).toBeUndefined();
-    expect(submitVoteDemo).toBeUndefined();
+    expect(demoModule.isDemoPollRouteId).toBeUndefined();
+    expect(demoModule.submitVoteDemo).toBeUndefined();
     expect(voteSource).not.toContain('demoOnly');
     expect(voteSource).not.toContain('submitVoteDemo');
     expect(voteSource).toContain('await controller.submit()');

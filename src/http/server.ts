@@ -125,7 +125,6 @@ const FRONTEND_ASSET_FILES = new Set([
   'public-create-poll-form-layout.js',
   'public-creator-owned-poll-layout.js',
   'public-keyboard-focus-a11y.js',
-  'public-mvp-demo.js',
   'public-mvp-home.js',
   'public-mvp-layout.js',
   'public-mvp-ui.js',

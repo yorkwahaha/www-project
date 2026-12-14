@@ -298,23 +298,23 @@ describe('public result page', () => {
     },
   );
 
-  it('keeps demo ui_state collecting preview behavior', async () => {
+  it('ignores ui_state previews and renders the API result as-is', async () => {
     const { renderResultDisplay } = await loadResultPageModule();
     const policyUrl = pathToFileURL(
       join(process.cwd(), 'public/frontend/policy-ui-placeholders.js'),
     ).href;
-    const { resolveMockResultPayload } = await import(/* @vite-ignore */ policyUrl);
+    const policyModule = await import(/* @vite-ignore */ policyUrl);
     const root = createRoot();
-    const payload = resolveMockResultPayload(
-      { ...displaySafeResult, public_lifecycle_state: 'revealed' },
-      'collecting',
-    );
 
-    renderResultDisplay(root, payload);
+    expect(policyModule.resolveMockResultPayload).toBeUndefined();
+    renderResultDisplay(root, {
+      ...displaySafeResult,
+      public_lifecycle_state: 'revealed',
+    });
 
     const text = collectText(root).join(' ');
-    expect(text).toMatch(/結果尚未公開/);
-    expect(text).not.toMatch(/狀態：收集中|30–99|100–499/);
+    expect(text.length).toBeGreaterThan(0);
+    expect(text).not.toMatch(/結果尚未公開/);
   });
 
   it('uses a safe fallback when unavailable lifecycle omits user_message', async () => {

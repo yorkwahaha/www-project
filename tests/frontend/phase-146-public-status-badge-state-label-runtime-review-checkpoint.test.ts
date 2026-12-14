@@ -14,7 +14,6 @@ const REVIEWED_STATUS_SURFACES = [
   'public/frontend/create-poll-page.js',
   'public/frontend/profile-completion-prompt.js',
   'public/frontend/poll-lifecycle-controls.js',
-  'public/frontend/public-mvp-demo.js',
 ];
 
 const FOREIGN_BACKEND_TEXT =
@@ -97,7 +96,6 @@ describe('Phase 146 public status badge / state label runtime review checkpoint'
     const explore = await loadModule('public/frontend/explore-page.js');
     const createPoll = await loadModule('public/frontend/create-poll-page.js');
     const profilePrompt = await loadModule('public/frontend/profile-completion-prompt.js');
-    const demo = await loadModule('public/frontend/public-mvp-demo.js');
 
     const mappedLabels = [
       authCopy.AUTH_STATE_COPY.guestChipLabel,
@@ -107,7 +105,8 @@ describe('Phase 146 public status badge / state label runtime review checkpoint'
       explore.EXPLORE_COLLECTING_STATUS_LABEL,
       createPoll.CREATE_POLL_LIVE_SUBMIT_STATUS_LABEL,
       profilePrompt.PROFILE_COMPLETION_INCOMPLETE_STATUS_LABEL,
-      ...demo.RESULT_UI_STATE_PREVIEW_LINKS.map((item: { label: string }) => item.label),
+      publicUi.formatPublicPollLifecycleStatusLabel('locked'),
+      publicUi.formatPublicPollLifecycleStatusLabel('post_lock'),
     ];
 
     for (const label of mappedLabels) {
@@ -258,13 +257,12 @@ describe('Phase 146 public status badge / state label runtime review checkpoint'
     }
   });
 
-  it('keeps explore, my-polls, create-poll, lifecycle, and demo status labels without creator token or internal id', async () => {
+  it('keeps explore, my-polls, create-poll, and lifecycle status labels without creator token or internal id', async () => {
     const publicUi = await loadModule('public/frontend/public-mvp-ui.js');
     const explore = await loadModule('public/frontend/explore-page.js');
     const myPolls = await loadModule('public/frontend/my-polls-page.js');
     const createPoll = await loadModule('public/frontend/create-poll-page.js');
     const lifecycle = await loadModule('public/frontend/poll-lifecycle-controls.js');
-    const demo = await loadModule('public/frontend/public-mvp-demo.js');
 
     expect(explore.EXPLORE_COLLECTING_STATUS_HINT).toBe(
       publicUi.PUBLIC_EXPLORE_COLLECTING_STATUS_HINT,
@@ -276,9 +274,9 @@ describe('Phase 146 public status badge / state label runtime review checkpoint'
     expect(lifecycle.lifecycleNoteForState('unpublished')).toBe(
       publicUi.PUBLIC_LIFECYCLE_UNPUBLISHED_VISITOR_MESSAGE,
     );
-    for (const item of demo.RESULT_UI_STATE_PREVIEW_LINKS) {
-      expect(item.label).not.toMatch(FORBIDDEN_INTERNAL_COPY);
-      expect(item.label).not.toMatch(/creator_session|poll_id/i);
+    for (const label of ['收集中', '已公開', '公開鎖定期', '鎖定期已結束', '已取消', '已下架']) {
+      expect(label).not.toMatch(FORBIDDEN_INTERNAL_COPY);
+      expect(label).not.toMatch(/creator_session|poll_id/i);
     }
   });
 

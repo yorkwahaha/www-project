@@ -44,12 +44,9 @@ async function loadModule(relativePath: string) {
 
 describe('Phase 132 creator flow milestone review checkpoint', () => {
   it('keeps /polls/new on the live creator flow with no demo submit path', async () => {
-    const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
     const createPoll = await loadModule('public/frontend/create-poll-page.js');
 
     // Legacy ?live=1 still parses, but pages no longer gate on it.
-    expect(parseLiveApiMode('')).toBe(false);
-    expect(parseLiveApiMode('?live=1')).toBe(true);
     expect(createPoll.submitCreatePollDemo).toBeUndefined();
   });
 

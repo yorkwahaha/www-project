@@ -13,6 +13,11 @@
 > my-polls 靜態 mock 儀表板退場、demo 身分標頭（`X-User-Id` 注入與種子 voter）退場
 > （一律走 same-origin session）、`demo:public:local` 改 production 模式＋ephemeral 憑證。
 > 保留至 14D：`ui_state` 預覽系統、demo nav switch、`parseLiveApiMode` 相容匯出。
+>
+> 狀態更新（14D 已完成）：`ui_state` 預覽系統退場（mock 狀態解析/假 payload/橫幅/預覽連結全刪，
+> 頁面只渲染真實 API payload）、demo nav switch 退場（`?nav=` 與 `data-nav` 不再切換導覽模式，
+> header 一律以真實登入狀態為準）、`public-mvp-demo.js` 與 `isPublicDemoChromeAllowed` 已刪。
+> 至此雙模收斂完成：瀏覽器身分只有 same-origin session 一條路。
 
 ## 現況盤點（2026-12-14 量測， occurrences 計數）
 

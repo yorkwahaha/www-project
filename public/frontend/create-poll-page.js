@@ -40,7 +40,6 @@ import {
   PUBLIC_FORM_POLL_TITLE_PLACEHOLDER,
   renderPollSharePanel,
   resolvePublicErrorUserMessage,
-  isPublicDemoChromeAllowed,
   setBusySubmitButton,
 } from './public-mvp-ui.js';
 import {
@@ -51,12 +50,6 @@ import {
   ensureCreatorSessionForLiveMode,
   renderCreatorLifecycleActions,
 } from './poll-lifecycle-controls.js';
-import {
-  mountUiMockPreviewChrome,
-  parseUiMockState,
-  renderMockTerminalResultState,
-  renderUiMockStatePanel,
-} from './policy-ui-placeholders.js';
 import {
   PUBLIC_CREATE_POLL_OPTION_INPUTS_REGION_ID,
   PUBLIC_CREATE_POLL_PAGE_TITLE_REGION_ID,
@@ -343,26 +336,9 @@ export function bootstrapCreatePollPage({
     return;
   }
 
-  const search = globalThis.location?.search ?? '';
   // Live-first (batch 14B): submissions always use the real creator API.
   // Legacy ?live=1 links keep working but no longer gate behavior.
-  const uiMockState = isPublicDemoChromeAllowed(globalThis.location?.hostname)
-    ? parseUiMockState(search)
-    : null;
-  mountUiMockPreviewChrome(documentObject, uiMockState);
   submitButton.textContent = SUBMIT_IDLE_LABEL_LIVE;
-
-  const formParent = form.parentElement;
-  if (uiMockState && formParent) {
-    if (uiMockState === 'cancelled' || uiMockState === 'unpublished') {
-      const terminalHost = documentObject.createElement('div');
-      terminalHost.id = 'create-mock-terminal';
-      formParent.insertBefore(terminalHost, form);
-      renderMockTerminalResultState(terminalHost, uiMockState);
-    } else if (uiMockState !== 'collecting') {
-      renderUiMockStatePanel(formParent, uiMockState);
-    }
-  }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();

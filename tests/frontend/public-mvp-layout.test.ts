@@ -73,57 +73,25 @@ function createMinimalDocument() {
   return { doc, elements, createElement };
 }
 
-describe('public mvp layout demo nav', () => {
-  it('parses only known nav query values', async () => {
-    const { parseDemoNavMode, VALID_DEMO_NAV_MODES, resolveDemoNavMode } =
-      await loadLayoutModule();
-
-    expect(VALID_DEMO_NAV_MODES).toContain('logged-in-mock');
-    expect(parseDemoNavMode('?nav=guest')).toBe('guest');
-    expect(parseDemoNavMode('?nav=logged-in-mock')).toBe('logged-in-mock');
-    expect(parseDemoNavMode('?nav=real-auth')).toBeNull();
-    expect(parseDemoNavMode('')).toBeNull();
+describe('public mvp layout demo nav retired', () => {
+  it('does not expose demo nav parsing helpers', async () => {
+    const layout = await loadLayoutModule();
+    expect(layout.parseDemoNavMode).toBeUndefined();
+    expect(layout.resolveDemoNavMode).toBeUndefined();
+    expect(layout.VALID_DEMO_NAV_MODES).toBeUndefined();
+    expect(layout.enhanceDemoNavSwitch).toBeUndefined();
   });
 
-  it('prefers URL nav over header data-nav', async () => {
-    const { resolveDemoNavMode } = await loadLayoutModule();
-    const header = { dataset: { nav: 'logged-in-mock' } };
-
-    expect(resolveDemoNavMode(header, '?nav=guest')).toBe('guest');
-    expect(resolveDemoNavMode(header, '')).toBe('logged-in-mock');
-    expect(resolveDemoNavMode(null, '')).toBe('guest');
-  });
-
-  it('ignores demo nav query and logged-in-mock data-nav on public hostnames', async () => {
-    const { resolveDemoNavMode, renderSiteHeader } = await loadLayoutModule();
-    const header = { dataset: { nav: 'logged-in-mock' } };
-
-    expect(resolveDemoNavMode(header, '?nav=logged-in-mock', 'example.com')).toBe(
-      'guest',
-    );
-    expect(resolveDemoNavMode(header, '?nav=guest', 'www.poll.example')).toBe(
-      'guest',
-    );
-
+  it('ignores ?nav= query and logged-in-mock data-nav on every hostname', async () => {
+    const { renderSiteHeader } = await loadLayoutModule();
     const { createElement } = createMinimalDocument();
     const mount = createElement('header');
     mount.dataset.nav = 'logged-in-mock';
     renderSiteHeader(mount, {
       search: '?nav=logged-in-mock',
-      hostname: 'example.com',
+      hostname: 'localhost',
     });
     expect(mount.dataset.nav).toBe('guest');
-  });
-
-  it('keeps demo nav query on localhost', async () => {
-    const { resolveDemoNavMode } = await loadLayoutModule();
-    const header = { dataset: { nav: 'guest' } };
-    expect(resolveDemoNavMode(header, '?nav=logged-in-mock', 'localhost')).toBe(
-      'logged-in-mock',
-    );
-    expect(resolveDemoNavMode(header, '?nav=logged-in-mock', '127.0.0.1')).toBe(
-      'logged-in-mock',
-    );
   });
 
   it('allows pages to opt out of shared login-state reads', async () => {
@@ -218,6 +186,6 @@ describe('public mvp layout demo nav', () => {
       mockBanner.children.some((child) =>
         child.textContent.includes(AUTH_STATE_COPY.bannerNavDemoNote),
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 });

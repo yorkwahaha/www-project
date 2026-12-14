@@ -14,7 +14,6 @@ const PUBLIC_HINT_SURFACES = [
   'public/frontend/creator-flow-copy.js',
   'public/frontend/create-poll-page.js',
   'public/frontend/vote-page.js',
-  'public/frontend/public-mvp-demo.js',
 ];
 
 const FORBIDDEN_INTERNAL_COPY =

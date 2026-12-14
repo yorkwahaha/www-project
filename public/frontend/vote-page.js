@@ -43,7 +43,6 @@ import {
   renderPublicErrorPanel,
   renderPublicNav,
   resolvePublicErrorUserMessage,
-  isPublicDemoChromeAllowed,
   setBusySubmitButton,
   VOTE_PAGE_LOAD_FAILURE,
   VOTE_SUBMIT_TRANSPORT_FAILURE,
@@ -56,9 +55,6 @@ import { syncVotePageShareLinks } from './public-share-link-layout.js';
 import { mountPostVoteQualityFeedback } from './post-vote-quality-feedback.js';
 import { mountPollReport } from './poll-report.js';
 import {
-  applyVotePageUiMockState,
-  mountUiMockPreviewChrome,
-  parseUiMockState,
   renderVotePagePolicyPanels,
 } from './policy-ui-placeholders.js';
 
@@ -449,14 +445,6 @@ export async function bootstrapVotePage({
 
   mountSiteChrome(documentObject, { fetchImpl });
 
-  const demoChromeAllowed = isPublicDemoChromeAllowed(
-    windowObject.location?.hostname,
-  );
-  const uiMockState = demoChromeAllowed
-    ? parseUiMockState(windowObject.location.search)
-    : null;
-  mountUiMockPreviewChrome(documentObject, uiMockState);
-
   const showRouteError = (heading, body) => {
     title.textContent = heading;
     mountQualityFeedbackBadgeNearTitle(documentObject, title, {});
@@ -532,7 +520,7 @@ export async function bootstrapVotePage({
     description.textContent = detail.description ?? '';
     renderPollOptions(options, detail.options, controller.selectOption);
     if (policyPanels) {
-      renderVotePagePolicyPanels(policyPanels, { mockState: uiMockState });
+      renderVotePagePolicyPanels(policyPanels);
       policyPanels.hidden = false;
     }
     const collectingNotice = documentObject.getElementById('vote-collecting-notice');
@@ -547,13 +535,6 @@ export async function bootstrapVotePage({
       collectingNotice,
     }));
     void mountOfficialVotePreVoteHint(documentObject, { fetchImpl });
-    applyVotePageUiMockState({
-      mockState: uiMockState,
-      form,
-      policyPanels,
-      message,
-      title,
-    });
     markRegionBusy(form, false);
     const reportRoot = documentObject.getElementById('poll-report-root');
     if (reportRoot) {

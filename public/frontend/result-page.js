@@ -1,6 +1,3 @@
-import {
-  renderResultUiStatePreviewLinks,
-} from './public-mvp-demo.js';
 import { renderPublicUnavailableStatusBlock } from './public-unavailable-state.js';
 import { syncResultsDetailStatusMeta } from './public-results-detail-layout.js';
 import { syncResultsPageShareLinks } from './public-share-link-layout.js';
@@ -48,7 +45,6 @@ import {
   renderPublicErrorPanel,
   renderPublicNav,
   resolvePublicErrorUserMessage,
-  isPublicDemoChromeAllowed,
 } from './public-mvp-ui.js';
 import { mountQualityFeedbackBadgeNearTitle } from './quality-feedback-badge.js';
 import { mountSiteChrome } from './public-mvp-layout.js';
@@ -58,12 +54,8 @@ import {
 } from './poll-lifecycle-controls.js';
 import {
   POLICY_UI_COPY,
-  applyResultUiMockState,
-  mountUiMockPreviewChrome,
-  parseUiMockState,
   renderCollectingPolicyExtras,
   renderResultPagePolicyExtras,
-  renderUiMockStatePanel,
 } from './policy-ui-placeholders.js';
 
 function appendText(parent, tagName, text, className) {
@@ -589,16 +581,15 @@ function paintResultPageFromPayload(pageContext, result) {
     introRoot,
     pageTitle,
     creatorLifecycleHost,
-    uiMockState,
     search,
     fetchImpl,
     onRefreshResultDisplay,
   } = pageContext;
   const apiLifecycle = getPublicLifecycleState(result);
   if (pageTitle) {
-    if (uiMockState === 'cancelled' || apiLifecycle === 'cancelled') {
+    if (apiLifecycle === 'cancelled') {
       pageTitle.textContent = RESULTS_CANCELLED_TITLE;
-    } else if (uiMockState === 'unpublished' || apiLifecycle === 'unpublished') {
+    } else if (apiLifecycle === 'unpublished') {
       pageTitle.textContent = RESULTS_UNPUBLISHED_TITLE;
     } else {
       pageTitle.textContent = PUBLIC_RESULTS_PUBLIC_READONLY_TITLE;
@@ -618,10 +609,7 @@ function paintResultPageFromPayload(pageContext, result) {
   syncResultsPageShareLinks(pageTitle?.ownerDocument ?? root?.ownerDocument, { pollId });
   if (introRoot) {
     introRoot.hidden =
-      uiMockState === 'cancelled' ||
-      uiMockState === 'unpublished' ||
-      apiLifecycle === 'cancelled' ||
-      apiLifecycle === 'unpublished';
+      apiLifecycle === 'cancelled' || apiLifecycle === 'unpublished';
     if (!introRoot.hidden) {
       renderResultsReadOnlyIntro(introRoot, pollId);
     } else {
@@ -638,20 +626,8 @@ function paintResultPageFromPayload(pageContext, result) {
     });
   }
   markRegionBusy(root, false);
-  const mockApply = applyResultUiMockState(root, result, uiMockState);
-  if (!mockApply.terminal) {
-    renderResultDisplay(root, mockApply.payload ?? result, {
-      attachPolicyExtras: false,
-    });
-    if (uiMockState && uiMockState !== 'collecting') {
-      renderUiMockStatePanel(root, uiMockState);
-    }
-    renderResultPagePolicyExtras(root, {
-      skipGlossary: Boolean(uiMockState),
-    });
-  } else {
-    syncResultsAggregateRevealPresentation(root, null);
-  }
+  renderResultDisplay(root, result, { attachPolicyExtras: false });
+  renderResultPagePolicyExtras(root);
 }
 
 export function renderResultRefreshFailureNotice(root) {
@@ -789,21 +765,12 @@ export async function bootstrapResultPage({
   const pageTitle = documentObject.getElementById('page-title');
   const errorPanel = documentObject.getElementById('error-panel');
   const bottomNav = documentObject.getElementById('bottom-nav');
-  const statePreviewLinks = documentObject.getElementById('result-state-preview-links');
   const creatorLifecycleHost = documentObject.getElementById('creator-lifecycle-host');
   if (!root) {
     return;
   }
 
   mountSiteChrome(documentObject);
-
-  const demoChromeAllowed = isPublicDemoChromeAllowed(
-    windowObject.location?.hostname,
-  );
-  const uiMockState = demoChromeAllowed
-    ? parseUiMockState(windowObject.location.search)
-    : null;
-  mountUiMockPreviewChrome(documentObject, uiMockState);
 
   const showRouteError = (heading, body) => {
     if (pageTitle) {
@@ -850,11 +817,6 @@ export async function bootstrapResultPage({
   }
 
   syncResultsPageOnboardingCopy(documentObject, { pollId, windowObject });
-  if (statePreviewLinks) {
-    renderResultUiStatePreviewLinks(statePreviewLinks, pollId);
-    statePreviewLinks.hidden = false;
-  }
-
   if (pageTitle) {
     pageTitle.textContent = RESULT_PAGE_LOADING_MESSAGE;
     pageTitle.setAttribute('aria-busy', 'true');
@@ -877,7 +839,6 @@ export async function bootstrapResultPage({
       introRoot,
       pageTitle,
       creatorLifecycleHost,
-      uiMockState,
       search: windowObject.location.search,
       fetchImpl,
       onRefreshResultDisplay: null,

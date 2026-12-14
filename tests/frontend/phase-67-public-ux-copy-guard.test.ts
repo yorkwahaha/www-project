@@ -74,25 +74,20 @@ describe('Phase 67 public profile eligibility UX copy guard', () => {
     // 正式投票提醒 panel is the demo-only ineligible ui_state preview.
     expect(hintsSource).toContain("profile: { href: '/profile'");
     expect(hintsSource).not.toContain('尚未開放');
-    expect(source).toContain('正式投票提醒');
     expect(source).not.toContain('真實資格判斷尚未開放');
     expect(source).not.toMatch(/符合資格|不符合資格/);
     expect(source).not.toMatch(FORBIDDEN_COPY);
   });
 
-  it('keeps ineligible mock vote message aligned with fixed policy copy', async () => {
-    const { applyVotePageUiMockState, POLICY_UI_COPY } = await loadPolicyUiModule();
-    const message = { textContent: '' };
+  it('keeps ineligible guidance copy neutral without mock state', async () => {
+    const { POLICY_UI_COPY } = await loadPolicyUiModule();
+    const voteSource = await readFile(
+      join(process.cwd(), 'public/frontend/vote-page.js'),
+      'utf8',
+    );
 
-    applyVotePageUiMockState({
-      mockState: 'ineligible',
-      form: null,
-      policyPanels: null,
-      message,
-      title: null,
-    });
-
-    expect(message.textContent).toBe(POLICY_UI_COPY.eligibilityIneligible);
-    expect(message.textContent).not.toMatch(/option_index|option_id/);
+    expect(POLICY_UI_COPY.eligibilityIneligible).not.toMatch(/option_index|option_id/);
+    expect(voteSource).not.toContain('applyVotePageUiMockState');
+    expect(voteSource).not.toContain('ui_state');
   });
 });

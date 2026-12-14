@@ -14,7 +14,6 @@ const PUBLIC_STATUS_SURFACES = [
   'public/frontend/create-poll-page.js',
   'public/frontend/profile-completion-prompt.js',
   'public/frontend/poll-lifecycle-controls.js',
-  'public/frontend/public-mvp-demo.js',
 ];
 
 const FORBIDDEN_INTERNAL_COPY =
@@ -79,21 +78,12 @@ describe('Phase 145 public status badge / state label consistency polish', () =>
   it('maps poll lifecycle status labels through formatPublicPollLifecycleStatusLabel', async () => {
     const publicUi = await loadModule('public/frontend/public-mvp-ui.js');
     const myPolls = await loadModule('public/frontend/my-polls-page.js');
-    const demo = await loadModule('public/frontend/public-mvp-demo.js');
 
     expect(publicUi.formatPublicPollLifecycleStatusLabel('collecting')).toBe('收集中');
     expect(publicUi.formatPublicPollLifecycleStatusLabel('revealed')).toBe('已公開');
     expect(myPolls.formatMyPollsLifecycleLabel('cancelled')).toBe('已取消');
-    expect(demo.RESULT_UI_STATE_PREVIEW_LINKS.map((item: { label: string }) => item.label)).toEqual(
-      [
-        '收集中',
-        '已公開',
-        '公開鎖定期',
-        '鎖定期已結束',
-        '已取消',
-        '已下架',
-      ],
-    );
+    expect(publicUi.formatPublicPollLifecycleStatusLabel('locked')).toBe('公開鎖定期');
+    expect(publicUi.formatPublicPollLifecycleStatusLabel('post_lock')).toBe('鎖定期已結束');
   });
 
   it('keeps auth/profile status labels without user_id, session id, or raw profile values', async () => {

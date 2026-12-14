@@ -40,8 +40,8 @@ describe('Phase 311 results reveal animation browser visual review checkpoint (s
     const policyUi = await readFile(join(process.cwd(), POLICY_UI_JS), 'utf8');
     const doc = await readFile(join(process.cwd(), PHASE_311_DOC), 'utf8');
 
-    expect(policyUi).toContain('toRevealedPreviewPayload');
-    expect(policyUi).toContain("mockState === 'revealed'");
+    expect(policyUi).not.toContain('toRevealedPreviewPayload');
+    expect(policyUi).not.toContain("mockState === 'revealed'");
     expect(doc).toContain('public_lifecycle_state');
     expect(doc).toContain('resolveResultRenderMode');
   });

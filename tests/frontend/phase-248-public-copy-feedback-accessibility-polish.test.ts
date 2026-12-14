@@ -8,7 +8,6 @@ const PHASE_248_DOC =
 
 const TOUCHED_MODULES = [
   'public/frontend/public-share-link-layout.js',
-  'public/frontend/public-mvp-demo.js',
   'public/frontend/public-mvp.css',
 ] as const;
 

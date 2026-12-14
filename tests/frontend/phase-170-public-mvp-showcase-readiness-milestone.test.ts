@@ -54,13 +54,10 @@ describe('Phase 170 public MVP showcase readiness milestone', () => {
     const source = await readFile(join(process.cwd(), PHASE_170_DOC), 'utf8');
     const myPollsHtml = await readFile(join(process.cwd(), 'public/my-polls.html'), 'utf8');
     const indexHtml = await readFile(join(process.cwd(), 'public/index.html'), 'utf8');
-    const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
 
     expect(source).toContain('creator_session');
     expect(source).toContain('not production public identity');
     expect(source).toContain('parseLiveApiMode');
-    expect(parseLiveApiMode('?live=1')).toBe(true);
-    expect(parseLiveApiMode('')).toBe(false);
     expect(myPollsHtml).not.toContain('?live=1');
     expect(myPollsHtml).not.toContain('creator_session');
     // Phase 301: the homepage demo/account note (with its 測試身份示範 copy) was

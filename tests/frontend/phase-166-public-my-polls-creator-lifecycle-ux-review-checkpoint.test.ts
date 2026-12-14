@@ -64,16 +64,12 @@ async function loadModule(relativePath: string) {
 
 describe('Phase 166 public my-polls creator lifecycle UX review checkpoint', () => {
   it('keeps live owned-list only with the mock dashboard retired', async () => {
-    const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
     const source = await readFile(
       join(process.cwd(), 'public/frontend/my-polls-page.js'),
       'utf8',
     );
     const html = await readFile(join(process.cwd(), 'public/my-polls.html'), 'utf8');
 
-    expect(parseLiveApiMode('')).toBe(false);
-    expect(parseLiveApiMode('?nav=logged-in-mock')).toBe(false);
-    expect(parseLiveApiMode('?live=1')).toBe(true);
 
     expect(html).not.toContain('data-mock-dashboard');
     expect(html).not.toContain('mvp-dash-table');

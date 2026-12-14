@@ -92,7 +92,6 @@ describe('Phase 230 poll creation my polls onboarding navigation copy runtime re
     const createPollSource = stripJsComments(
       await readFile(join(process.cwd(), 'public/frontend/create-poll-page.js'), 'utf8'),
     );
-    const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
     const fetchImpl = vi.fn(async () => ({
       ok: true,
       json: async () => ({
@@ -107,8 +106,6 @@ describe('Phase 230 poll creation my polls onboarding navigation copy runtime re
     expect(createPollSource).not.toContain('submitCreatePollDemo');
     expect(createPollSource).not.toMatch(FORBIDDEN_STORAGE);
 
-    expect(parseLiveApiMode('?live=1')).toBe(true);
-    expect(parseLiveApiMode('')).toBe(false);
 
     await createPoll.submitCreatePoll({
       formValues: { title: '測試', description: '', options: ['A', 'B'] },

@@ -313,15 +313,12 @@ describe('Phase 169 public MVP full-flow smoke checkpoint', () => {
   });
 
   it('keeps create poll on the live creator flow without a demo submit path', async () => {
-    const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
     const createPoll = await loadModule('public/frontend/create-poll-page.js');
     const createSource = await readFile(
       join(process.cwd(), 'public/frontend/create-poll-page.js'),
       'utf8',
     );
 
-    expect(parseLiveApiMode('')).toBe(false);
-    expect(parseLiveApiMode('?live=1')).toBe(true);
     expect(createPoll.submitCreatePollDemo).toBeUndefined();
     expect(createSource).not.toContain('parseLiveApiMode');
     expect(createSource).toContain('ensureCreatorSessionForLiveMode');
@@ -329,14 +326,12 @@ describe('Phase 169 public MVP full-flow smoke checkpoint', () => {
   });
 
   it('keeps my-polls creator list on creator_session local/demo/test only', async () => {
-    const { parseLiveApiMode } = await loadModule('public/frontend/public-mvp-demo.js');
     const myPollsSource = await readFile(
       join(process.cwd(), 'public/frontend/my-polls-page.js'),
       'utf8',
     );
     const myPollsHtml = await readFile(join(process.cwd(), 'public/my-polls.html'), 'utf8');
 
-    expect(parseLiveApiMode('?live=1')).toBe(true);
     expect(myPollsHtml).not.toContain('?live=1');
     expect(myPollsHtml).toContain('管理你實際建立的問卷');
     expect(myPollsHtml).not.toContain('creator_session');

@@ -60,14 +60,14 @@ async function loadLifecycleModule() {
 }
 
 describe('Phase 129 creator poll creation runtime review checkpoint', () => {
-  it('separates static showcase from live creator flow via parseLiveApiMode', async () => {
-    const { parseLiveApiMode } = await loadDemoModule();
+  it('keeps create flow live-first without a demo-mode gate', async () => {
+    const createSource = await readFile(
+      join(process.cwd(), 'public/frontend/create-poll-page.js'),
+      'utf8',
+    );
 
-    expect(parseLiveApiMode('')).toBe(false);
-    expect(parseLiveApiMode('?nav=guest')).toBe(false);
-    expect(parseLiveApiMode('?live=1')).toBe(true);
-    expect(parseLiveApiMode('?live=1&nav=logged-in-mock')).toBe(true);
-    expect(parseLiveApiMode('?live=0')).toBe(false);
+    expect(createSource).not.toContain('parseLiveApiMode');
+    expect(createSource).toContain('await ensureCreatorSessionForLiveMode({');
   });
 
   it('retires submitCreatePollDemo so creation uses creator APIs only', async () => {

@@ -15,13 +15,9 @@ async function loadVotePage() {
 }
 
 describe('G0 public demo chrome guard', () => {
-  it('allows demo chrome only on localhost, 127.0.0.1, or missing hostname', async () => {
-    const { isPublicDemoChromeAllowed } = await loadUi();
-    expect(isPublicDemoChromeAllowed('localhost')).toBe(true);
-    expect(isPublicDemoChromeAllowed('127.0.0.1')).toBe(true);
-    expect(isPublicDemoChromeAllowed('')).toBe(true);
-    expect(isPublicDemoChromeAllowed('example.com')).toBe(false);
-    expect(isPublicDemoChromeAllowed('www.whatwewonder.example')).toBe(false);
+  it('does not expose a demo chrome gate helper', async () => {
+    const ui = await loadUi();
+    expect(ui.isPublicDemoChromeAllowed).toBeUndefined();
   });
 
   it('uses live vote reminder for all poll ids', async () => {
@@ -48,9 +44,8 @@ describe('G0 public demo chrome guard', () => {
     expect(ui.PUBLIC_VOTE_PAGE_LIVE_REMINDER_LEAD).not.toContain('示範問卷');
   });
 
-  it('keeps vote.html demo nav switch hidden until local chrome unhides it', async () => {
+  it('keeps vote.html free of the demo nav switch', async () => {
     const voteHtml = await readFile(join(process.cwd(), 'public/vote.html'), 'utf8');
-    expect(voteHtml).toContain('class="mvp-demo-nav-switch"');
-    expect(voteHtml).toMatch(/class="mvp-demo-nav-switch"[^>]*\bhidden\b/);
+    expect(voteHtml).not.toContain('mvp-demo-nav-switch');
   });
 });

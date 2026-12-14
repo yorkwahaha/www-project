@@ -1467,16 +1467,5 @@ export function isLocalDemoHostname(hostname) {
   return hostname === '127.0.0.1' || hostname === 'localhost';
 }
 
-/**
- * Demo nav (`?nav=`) and `?ui_state=` preview chrome are local-only.
- * Missing hostname keeps unit tests working; real browsers always have one.
- */
-export function isPublicDemoChromeAllowed(hostname = globalThis.location?.hostname) {
-  if (hostname == null || hostname === '') {
-    return true;
-  }
-  return isLocalDemoHostname(hostname);
-}
-
 // Batch 14C: seeded demo voter identities are retired. Browser identity
 // comes only from the same-origin session on every host.

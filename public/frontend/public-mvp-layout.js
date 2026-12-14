@@ -4,7 +4,6 @@
  */
 
 import { AUTH_STATE_COPY } from './auth-state-copy.js';
-import { isPublicDemoChromeAllowed } from './public-mvp-ui.js';
 import { mountLoginStateRead } from './login-state-ui.js';
 import { mountProfileCompletionPrompt } from './profile-completion-prompt.js';
 
@@ -74,49 +73,12 @@ export function createMascot(documentObject, variant = 'idle') {
   return root;
 }
 
-/** Phase 42B — `?nav=` demo switch only (not authentication). */
-export const VALID_DEMO_NAV_MODES = ['guest', 'logged-in-mock'];
-
 const NAV_LINKS = [
   { href: '/', key: 'home', label: '首頁' },
   { href: '/explore', key: 'explore', label: '探索' },
   { href: '/profile', key: 'profile', label: '個人資料' },
   { href: '/polls/new', key: 'create', label: '發起提問' },
 ];
-
-export function parseDemoNavMode(search = '') {
-  const rawSearch =
-    typeof search === 'string' && search.length > 0
-      ? search.startsWith('?')
-        ? search
-        : `?${search}`
-      : '';
-  const value = new URLSearchParams(rawSearch).get('nav')?.trim().toLowerCase();
-  if (!value || !VALID_DEMO_NAV_MODES.includes(value)) {
-    return null;
-  }
-  return value;
-}
-
-/**
- * URL `?nav=` overrides header `data-nav` when valid; otherwise falls back to data-nav or guest.
- * @param {HTMLElement | null | undefined} headerEl
- * @param {string} [search]
- */
-export function resolveDemoNavMode(headerEl, search = '', hostname) {
-  if (!isPublicDemoChromeAllowed(hostname)) {
-    return 'guest';
-  }
-  const fromUrl = parseDemoNavMode(search);
-  if (fromUrl) {
-    return fromUrl;
-  }
-  const fromData = headerEl?.dataset?.nav?.trim().toLowerCase();
-  if (fromData && VALID_DEMO_NAV_MODES.includes(fromData)) {
-    return fromData;
-  }
-  return 'guest';
-}
 
 /**
  * @param {HTMLElement | null | undefined} headerEl
@@ -155,12 +117,7 @@ export function createAuthStateChip(doc, navMode) {
  */
 export function renderSiteHeader(mount, options = {}) {
   const doc = mount.ownerDocument;
-  const hostname = options.hostname;
-  const navMode = !isPublicDemoChromeAllowed(hostname)
-    ? 'guest'
-    : options.nav && VALID_DEMO_NAV_MODES.includes(options.nav)
-      ? options.nav
-      : resolveDemoNavMode(mount, options.search ?? '', hostname);
+  const navMode = options.nav === 'logged-in-mock' ? 'logged-in-mock' : 'guest';
   mount.dataset.nav = navMode;
   const active = options.active ?? mount.dataset.active ?? '';
 
@@ -241,7 +198,7 @@ export function renderSiteHeader(mount, options = {}) {
  * @param {'guest'|'logged-in-mock'} navMode
  */
 export function renderAuthStateBanner(parent, navMode) {
-  if (!parent || !VALID_DEMO_NAV_MODES.includes(navMode)) {
+  if (!parent || (navMode !== 'guest' && navMode !== 'logged-in-mock')) {
     return null;
   }
   const doc = parent.ownerDocument;
@@ -284,13 +241,6 @@ export function renderAuthStateBanner(parent, navMode) {
 
   banner.append(lead, account, local);
 
-  if (navMode === 'logged-in-mock') {
-    const navNote = doc.createElement('p');
-    navNote.className = 'mvp-auth-state-banner-nav';
-    navNote.textContent = AUTH_STATE_COPY.bannerNavDemoNote;
-    banner.append(navNote);
-  }
-
   parent.prepend(banner);
   return banner;
 }
@@ -298,42 +248,6 @@ export function renderAuthStateBanner(parent, navMode) {
 /** @deprecated Use renderAuthStateBanner */
 export function renderDemoNavBanner(parent, navMode) {
   return renderAuthStateBanner(parent, navMode);
-}
-
-/**
- * @param {Document} documentObject
- */
-export function enhanceDemoNavSwitch(documentObject) {
-  if (typeof documentObject?.querySelector !== 'function') {
-    return null;
-  }
-  const block = documentObject.querySelector('.mvp-demo-nav-switch');
-  if (!block) {
-    return null;
-  }
-  const hostname = documentObject.defaultView?.location?.hostname;
-  if (!isPublicDemoChromeAllowed(hostname)) {
-    block.hidden = true;
-    block.replaceChildren();
-    return block;
-  }
-  block.hidden = false;
-  block.setAttribute('role', 'note');
-  block.replaceChildren();
-
-  const label = documentObject.createTextNode(`${AUTH_STATE_COPY.demoNavSwitchLabel}：`);
-  const guest = documentObject.createElement('a');
-  guest.href = '?nav=guest';
-  guest.textContent = AUTH_STATE_COPY.demoNavGuestLink;
-
-  const sep = documentObject.createTextNode(' · ');
-
-  const loggedIn = documentObject.createElement('a');
-  loggedIn.href = '?nav=logged-in-mock';
-  loggedIn.textContent = AUTH_STATE_COPY.demoNavLoggedInLink;
-
-  block.append(label, guest, sep, loggedIn);
-  return block;
 }
 
 const FOOTER_LINKS = [
@@ -408,15 +322,6 @@ function mountSiteFooter(documentObject) {
     documentObject.body.append(footer);
   }
   renderSiteFooter(footer);
-}
-
-function hidePublicPreviewLinkLists(documentObject, demoChromeAllowed) {
-  if (demoChromeAllowed || typeof documentObject?.querySelectorAll !== 'function') {
-    return;
-  }
-  for (const list of documentObject.querySelectorAll('.mvp-preview-links')) {
-    list.hidden = true;
-  }
 }
 
 const TAB_BAR_SVG_NS = 'http://www.w3.org/2000/svg';
@@ -513,25 +418,13 @@ export function renderBottomTabBar(documentObject, activeKey) {
 }
 
 export function mountSiteChrome(documentObject, options = {}) {
-  const search =
-    typeof documentObject.defaultView?.location?.search === 'string'
-      ? documentObject.defaultView.location.search
-      : '';
-  const hostname = documentObject.defaultView?.location?.hostname;
-  const demoChromeAllowed = isPublicDemoChromeAllowed(hostname);
   const header = documentObject.getElementById('site-header');
   if (header) {
     renderSiteHeader(header, {
-      search: demoChromeAllowed ? search : '',
-      hostname,
-      nav: demoChromeAllowed ? undefined : 'guest',
+      nav: 'guest',
       active: header.dataset.active,
     });
-    if (demoChromeAllowed && parseDemoNavMode(search)) {
-      header.setAttribute('data-nav-demo', 'true');
-    } else {
-      header.removeAttribute('data-nav-demo');
-    }
+    header.removeAttribute('data-nav-demo');
     if (shouldReadLoginState(header)) {
       const pathname =
         typeof documentObject.defaultView?.location?.pathname === 'string'
@@ -564,8 +457,6 @@ export function mountSiteChrome(documentObject, options = {}) {
     }
   }
   // Auth guidance lives on the login page and FAQ; public pages stay clean.
-  enhanceDemoNavSwitch(documentObject);
-  hidePublicPreviewLinkLists(documentObject, demoChromeAllowed);
   mountSiteFooter(documentObject);
   const pathname =
     typeof documentObject.defaultView?.location?.pathname === 'string'

@@ -146,3 +146,15 @@ admin 撤銷無憑證 401/持 `user:write` 200、watch 排程多批＋SIGTERM ex
 第十一批驗證：`npm test` **650 檔 3,261 通過、0 跳過**（含 A6）；PG integration **122 通過**；
 typecheck、migrate:check（20）、check:frontend（41）exit 0；docker build、base/staging compose config、
 CI YAML 解析通過；drill 本機實跑 `ok:true`。未 commit、未 push。
+
+## 第十二批工作範圍（2026-12-14 續，使用者選定先下一批＝營運小件＋purge＋CI 硬化）
+
+- `TRUSTED_PROXY_IPS` 支援 CIDR（IPv4/IPv6，invalid 項目丟棄=fail-closed 方向）；
+  staging overlay 釘選 default subnet `172.28.0.0/16`，runbook 同步改寫。
+- `GET /health/live`（不連 DB）；`/metrics` 新增 Prometheus text format（`?format=prometheus` 或 Accept）。
+- compose `purge` profile：每日一輪，預設 dry-run，`WWW_PURGE_APPLY=1` 才刪過期 rows。
+- CI：`permissions: contents: read`、`npm audit --omit=dev --audit-level=high`、compose config 驗證步驟。
+- 明細見 `docs/batch-12-ops-hardening-v1.md`。途中修掉自己新寫的兩個 bug（運算子優先級少括號、`BigInt.parseInt` 不存在），typecheck＋定向測試已驗。
+
+第十二批驗證：`npm test` **650 檔 3,265 通過、0 跳過**（新增 CIDR×2、health/live、metrics format）；
+typecheck、migrate:check（20）、check:frontend（41）exit 0；docker build 成功；compose config（含 purge profile 與 subnet）解析通過；CI YAML 解析通過。未 commit、未 push。

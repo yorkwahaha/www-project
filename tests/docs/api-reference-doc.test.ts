@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
  */
 const ENDPOINTS = [
   'GET /health',
+  'GET /health/live',
   'GET /health/ready',
   'GET /metrics',
   'POST /registration',

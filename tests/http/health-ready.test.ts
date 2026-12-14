@@ -53,6 +53,22 @@ describe('GET /health/ready', () => {
     });
   });
 
+  it('answers /health/live even when readiness fails', async () => {
+    await withServer(
+      testServer(async () => {
+        throw new Error('database down');
+      }),
+      async (baseUrl) => {
+        const live = await request(baseUrl, '/health/live');
+        expect(live.status).toBe(200);
+        expect(live.body).toEqual({ status: 'ok' });
+
+        const ready = await request(baseUrl, '/health/ready');
+        expect(ready.status).toBe(503);
+      },
+    );
+  });
+
   it('returns 200 when the probe succeeds', async () => {
     await withServer(testServer(async () => true), async (baseUrl) => {
       const response = await request(baseUrl, '/health/ready');

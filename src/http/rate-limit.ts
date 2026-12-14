@@ -50,7 +50,9 @@ export function createHttpRateLimiter(
   const clock = options.clock ?? Date.now;
   const rules = { ...DEFAULT_RATE_LIMIT_RULES, ...options.rules };
   const entries = new Map<string, RateLimitEntry>();
-  const trustedProxyIps = createTrustedProxyIpSet(options.trustedProxy?.trustedProxyIps);
+  const trustedProxyMatcher = createTrustedProxyMatcher(
+    options.trustedProxy?.trustedProxyIps,
+  );
 
   return {
     async check(req, bucket) {
@@ -59,7 +61,7 @@ export function createHttpRateLimiter(
 
       const now = clock();
       const clientKeyHash = hashRateLimitKey(
-        resolveClientRateLimitKey(req, trustedProxyIps),
+        resolveClientRateLimitKey(req, trustedProxyMatcher),
       );
       const key = `${bucket}:${clientKeyHash}`;
       const existing = entries.get(key);
@@ -94,7 +96,9 @@ export function createPostgresHttpRateLimiter(
 ): HttpRateLimiter {
   const clock = options.clock ?? Date.now;
   const rules = { ...DEFAULT_RATE_LIMIT_RULES, ...options.rules };
-  const trustedProxyIps = createTrustedProxyIpSet(options.trustedProxy?.trustedProxyIps);
+  const trustedProxyMatcher = createTrustedProxyMatcher(
+    options.trustedProxy?.trustedProxyIps,
+  );
 
   return {
     async check(req, bucket) {
@@ -103,7 +107,7 @@ export function createPostgresHttpRateLimiter(
 
       const now = clock();
       const clientKeyHash = hashRateLimitKey(
-        resolveClientRateLimitKey(req, trustedProxyIps),
+        resolveClientRateLimitKey(req, trustedProxyMatcher),
       );
       const { rows } = await pool.query<{
         window_start_ms: string | number;
@@ -173,10 +177,10 @@ export function createHttpRateLimitOptionsFromEnv(
 
 function resolveClientRateLimitKey(
   req: IncomingMessage,
-  trustedProxyIps: ReadonlySet<string>,
+  trustedProxyMatcher: TrustedProxyMatcher,
 ): string {
   const remoteAddress = normalizeIpAddress(req.socket.remoteAddress);
-  if (remoteAddress && trustedProxyIps.has(remoteAddress)) {
+  if (remoteAddress && isTrustedProxyIp(remoteAddress, trustedProxyMatcher)) {
     return resolveForwardedClientIp(req) ?? remoteAddress;
   }
   return remoteAddress ?? 'unknown';
@@ -207,8 +211,114 @@ function firstHeaderValue(value: string | string[] | undefined): string | undefi
   return Array.isArray(value) ? value[0] : value;
 }
 
-function createTrustedProxyIpSet(values: readonly string[] | undefined): ReadonlySet<string> {
-  return new Set((values ?? []).map(normalizeIpAddress).filter(isNonNull));
+type TrustedProxyCidr = {
+  bits: 32 | 128;
+  mask: bigint;
+  network: bigint;
+};
+
+export type TrustedProxyMatcher = {
+  exact: ReadonlySet<string>;
+  cidrs: readonly TrustedProxyCidr[];
+};
+
+/**
+ * Trusted proxy entries are exact IPs or CIDR ranges (e.g. 172.28.0.0/16
+ * for a compose network). Invalid entries are dropped, matching the
+ * previous exact-only behavior: an untrusted peer simply has its
+ * forwarded headers ignored.
+ */
+function createTrustedProxyMatcher(
+  values: readonly string[] | undefined,
+): TrustedProxyMatcher {
+  const exact = new Set<string>();
+  const cidrs: TrustedProxyCidr[] = [];
+  for (const raw of values ?? []) {
+    const parsed = parseTrustedProxyEntry(raw);
+    if (parsed === null) {
+      continue;
+    }
+    if ('exact' in parsed) {
+      exact.add(parsed.exact);
+    } else {
+      cidrs.push(parsed);
+    }
+  }
+  return { exact, cidrs };
+}
+
+function parseTrustedProxyEntry(raw: string): TrustedProxyCidr | { exact: string } | null {
+  const entry = raw.trim();
+  if (!entry) {
+    return null;
+  }
+  if (!entry.includes('/')) {
+    const exact = normalizeIpAddress(entry);
+    return exact === null ? null : { exact };
+  }
+  const slashIndex = entry.lastIndexOf('/');
+  const addressPart = entry.slice(0, slashIndex);
+  const prefixPart = entry.slice(slashIndex + 1);
+  if (!/^\d+$/.test(prefixPart)) {
+    return null;
+  }
+  const prefix = Number(prefixPart);
+  const address = normalizeIpAddress(addressPart);
+  if (address === null) {
+    return null;
+  }
+  const bits = address.includes(':') ? 128 : 32;
+  if (prefix < 0 || prefix > bits) {
+    return null;
+  }
+  const mask = prefix === 0 ? 0n : (((1n << BigInt(bits)) - 1n) << BigInt(bits - prefix)) & ((1n << BigInt(bits)) - 1n);
+  const network = ipToBigInt(address) & mask;
+  return { bits: bits as 32 | 128, mask, network };
+}
+
+function isTrustedProxyIp(ip: string, matcher: TrustedProxyMatcher): boolean {
+  if (matcher.exact.has(ip)) {
+    return true;
+  }
+  const bits = ip.includes(':') ? 128 : 32;
+  const value = ipToBigInt(ip);
+  for (const cidr of matcher.cidrs) {
+    if (cidr.bits === bits && (value & cidr.mask) === cidr.network) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function ipToBigInt(ip: string): bigint {
+  if (!ip.includes(':')) {
+    return ip
+      .split('.')
+      .reduce((acc, octet) => (acc << 8n) | BigInt(Number(octet)), 0n);
+  }
+  const halves = ip.split('::');
+  const head = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+  const tail = halves.length > 1 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+  const expandV4 = (parts: string[]): string[] => {
+    const last = parts[parts.length - 1];
+    if (last && last.includes('.')) {
+      const octets = last.split('.').map((octet) => Number(octet));
+      return [
+        ...parts.slice(0, -1),
+        ((octets[0]! << 8) | octets[1]!).toString(16),
+        ((octets[2]! << 8) | octets[3]!).toString(16),
+      ];
+    }
+    return parts;
+  };
+  const headParts = expandV4(head);
+  const tailParts = expandV4(tail);
+  const missing = Math.max(0, 8 - headParts.length - tailParts.length);
+  const groups = [...headParts, ...Array.from({ length: missing }, () => '0'), ...tailParts];
+  return groups.reduce(
+    (acc, group) => (acc << 16n) | BigInt(Number.parseInt(group, 16)),
+    0n,
+  );
 }
 
 function parseTrustedProxyIps(value: string | undefined): string[] {
@@ -233,10 +343,6 @@ function normalizeIpAddress(value: string | undefined): string | null {
     normalized = normalized.slice(7);
   }
   return isIP(normalized) ? normalized.toLowerCase() : null;
-}
-
-function isNonNull<T>(value: T | null): value is T {
-  return value !== null;
 }
 
 function hashRateLimitKey(value: string): string {

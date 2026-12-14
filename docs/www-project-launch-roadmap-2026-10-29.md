@@ -2,6 +2,13 @@
 
 日期：2026-10-29。版本：R2（三人已簽認方向與門檻；第四人待簽認）。
 
+## 接手第十二批（2026-12-14）｜營運小件：CIDR 信任代理、health/live、Prometheus metrics、purge 排程、CI 硬化
+
+已完成：`TRUSTED_PROXY_IPS` CIDR 支援＋staging subnet 釘選、`GET /health/live`、`/metrics` Prometheus 格式、
+compose `purge` 每日排程（預設 dry-run）、CI 最小權限＋`npm audit`＋compose config 驗證。
+明細見 [第十二批紀錄](./batch-12-ops-hardening-v1.md)。未做：Playwright E2E、demo/live 收斂、push、真 staging。
+整體仍為 **LOCAL_ONLY / RELEASE_NO_GO**，`submissionsPaused: true` 不變。
+
 ## 接手第十一批（2026-12-14）｜A2–A5：Abuse Review 佇列、Server 瘦身、還原演練、API 參考
 
 已完成：013 abuse review 四表接線（新權限 `abuse:read/write`，處置僅記錄）、server 靜態路由表化＋安全 headers＋metrics token、

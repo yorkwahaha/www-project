@@ -44,7 +44,11 @@ import { createUserSessionRouteHandlers } from './user-session-routes.js';
 import { createAdminAbuseRouteHandlers } from './admin-abuse-routes.js';
 import type { AbuseReviewRepository } from '../abuse/review-repository.js';
 import type { UserSessionRepository } from '../user-sessions/repository.js';
-import { createRequestMetrics, type RequestMetrics } from '../logging/metrics.js';
+import {
+  createRequestMetrics,
+  formatPrometheusMetrics,
+  type RequestMetrics,
+} from '../logging/metrics.js';
 import {
   buildRequestLogRecord,
   emitRequestLogRecord,
@@ -540,6 +544,12 @@ async function routeRequest(
     return;
   }
 
+  if (method === 'GET' && path === '/health/live') {
+    // Liveness only: the process is up. DB readiness stays on /health/ready.
+    sendJson(res, 200, { status: 'ok' });
+    return;
+  }
+
   if (path === '/metrics') {
     if (
       method !== 'GET' ||
@@ -547,6 +557,18 @@ async function routeRequest(
       (metricsControl.token !== null && !hasValidMetricsToken(req, metricsControl.token))
     ) {
       sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
+      return;
+    }
+    const wantsPrometheus =
+      url.searchParams.get('format') === 'prometheus' ||
+      (req.headers.accept ?? '').includes('text/plain');
+    if (wantsPrometheus) {
+      res.writeHead(200, {
+        'Content-Type': 'text/plain; version=0.0.4; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+      });
+      res.end(formatPrometheusMetrics(metricsControl.metrics.snapshot()));
       return;
     }
     sendJson(res, 200, metricsControl.metrics.snapshot());

@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   unit:
     runs-on: ubuntu-latest
@@ -14,11 +17,21 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm run migrate:check
       - run: npm run check:frontend
       - run: npm test
       - run: docker build -t www-project:ci .
+      - name: Validate compose files
+        env:
+          POSTGRES_PASSWORD: compose-validation-only
+          WWW_DOMAIN: staging.example.invalid
+          CADDY_EMAIL: ops@example.invalid
+          LOGIN_SESSION_ALLOWED_ORIGINS_JSON: '["https://staging.example.invalid"]'
+        run: |
+          docker compose config -q
+          docker compose -f docker-compose.yml -f docker-compose.staging.yml config -q
 
   pg-integration:
     runs-on: ubuntu-latest

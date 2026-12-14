@@ -11,9 +11,10 @@
 
 | Method | Path | Auth | 備註 |
 |---|---|---|---|
-| GET | `/health` | 公開 | 存活檢查 |
+| GET | `/health` | 公開 | 存活檢查（舊版，含 milestone） |
+| GET | `/health/live` | 公開 | 存活檢查（不連 DB） |
 | GET | `/health/ready` | 公開 | DB readiness，失敗回 503 固定格式 |
-| GET | `/metrics` | 啟用時公開；設定 token 時需 `Authorization: Bearer` | pattern 聚合計數，未啟用回 404 |
+| GET | `/metrics` | 啟用時公開；設定 `WWW_METRICS_TOKEN` 時需 `Authorization: Bearer` | pattern 聚合計數（JSON，或 `?format=prometheus` / `Accept: text/plain` 回 Prometheus text），未啟用回 404 |
 
 ## 帳號、登入與工作階段
 

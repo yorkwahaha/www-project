@@ -62,6 +62,39 @@ describe('metrics endpoint and request log sink', () => {
     });
   });
 
+  it('serves Prometheus text exposition via Accept header and ?format=prometheus', async () => {
+    const server = createHttpServer({
+      pollService: createPollService(createInMemoryPollRepository()),
+      metrics: true,
+    });
+
+    await withServer(server, async (baseUrl) => {
+      await fetch(`${baseUrl}/health`);
+
+      const byAccept = await fetch(`${baseUrl}/metrics`, {
+        headers: { Accept: 'text/plain; version=0.0.4' },
+      });
+      expect(byAccept.status).toBe(200);
+      expect(byAccept.headers.get('content-type')).toContain('text/plain');
+      const acceptBody = await byAccept.text();
+      expect(acceptBody).toContain('# TYPE www_requests_total counter');
+      expect(acceptBody).toContain(
+        'www_requests_total{method="GET",route="/health",status_class="2xx"} 1',
+      );
+      expect(acceptBody).toContain('# TYPE www_uptime_seconds gauge');
+
+      const byQuery = await fetch(`${baseUrl}/metrics?format=prometheus`);
+      expect(byQuery.status).toBe(200);
+      expect(await byQuery.text()).toContain('www_requests_total{');
+
+      // JSON stays available for non-Prometheus callers.
+      const json = await (await fetch(`${baseUrl}/metrics`)).json() as {
+        routes: Record<string, unknown>;
+      };
+      expect(json.routes['GET /health']).toBeTruthy();
+    });
+  });
+
   it('emits scrubbed request log records through the configured sink', async () => {
     const records: unknown[] = [];
     const server = createHttpServer({

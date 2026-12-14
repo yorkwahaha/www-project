@@ -146,6 +146,42 @@ describe('HTTP runtime rate limiting', () => {
     });
   });
 
+  it('trusts forwarded headers from socket peers inside a trusted CIDR range', async () => {
+    const server = createRegistrationServer({
+      clock: () => 1_000,
+      trustedProxyIps: ['127.0.0.0/8'],
+    });
+
+    await withServer(server, async (baseUrl) => {
+      const first = await postRegistration(baseUrl, { forwardedFor: '203.0.113.10' });
+      const second = await postRegistration(baseUrl, {
+        forwardedFor: '203.0.113.11',
+        token: 'invalid-token',
+      });
+
+      expect(first.status).toBe(201);
+      expect(second.status).not.toBe(429);
+    });
+  });
+
+  it('does not trust forwarded headers when the socket peer is outside the CIDR range', async () => {
+    const server = createRegistrationServer({
+      clock: () => 1_000,
+      trustedProxyIps: ['10.0.0.0/8', '172.28.0.0/16', 'not-an-ip', '999.0.0.0/33'],
+    });
+
+    await withServer(server, async (baseUrl) => {
+      const first = await postRegistration(baseUrl, { forwardedFor: '203.0.113.10' });
+      const second = await postRegistration(baseUrl, {
+        forwardedFor: '203.0.113.11',
+        token: 'invalid-token',
+      });
+
+      expect(first.status).toBe(201);
+      expect(second.status).toBe(429);
+    });
+  });
+
   it('honors the standard Forwarded header from trusted proxies', async () => {
     const server = createRegistrationServer({
       clock: () => 1_000,

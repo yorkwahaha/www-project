@@ -72,6 +72,20 @@ services:
     restart: unless-stopped
     command: ['sh', '-c', "while true; do node scripts/backup-pg.mjs || echo 'backup-pg: run failed'; sleep $${BACKUP_INTERVAL_SECONDS:-86400}; done"]
 
+  purge:
+    build: .
+    profiles: ['purge']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-www}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-www_project}
+      # Empty/unset = dry-run (counts only). Set WWW_PURGE_APPLY=1 to delete
+      # rows whose expires_at has passed (sessions and vote tokens only).
+      WWW_PURGE_APPLY: ${WWW_PURGE_APPLY:-}
+    restart: unless-stopped
+    command: ['sh', '-c', "while true; do if [ \"$$WWW_PURGE_APPLY\" = \"1\" ]; then node scripts/purge-expired-data.mjs --apply; else node scripts/purge-expired-data.mjs; fi || echo 'purge-expired: run failed'; sleep $${PURGE_INTERVAL_SECONDS:-86400}; done"]
+
 volumes:
   www-pgdata:
   www-backups:

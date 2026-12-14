@@ -28,7 +28,7 @@ LOGIN_SESSION_ALLOWED_ORIGINS_JSON=["https://<staging domain>"]
 USER_AUTH_CREDENTIALS_JSON=<JSON 陣列，只存 token_sha256，見 operator runbook 2.2>
 ADMIN_AUTH_CREDENTIALS_JSON=<JSON 陣列，permissions 依需要含 correction:read/correction:write/user:write/abuse:read/abuse:write（權限最小化）；只存 token_sha256；另注意 abuse/correction 的實際操作者還需在 DB 有 admin_users active 列（且該 user_id 本身要先存在於 users）>
 WWW_METRICS_TOKEN=<選填強隨機；設定後 /metrics 需 Authorization: Bearer，未設定時只能在受控網路讀取>
-TRUSTED_PROXY_IPS=<Caddy 在 compose 網路的靜態 IP；未釘選前留空，限流將以代理位址計數>
+TRUSTED_PROXY_IPS=172.28.0.0/16（overlay 已釘選 default 網路 subnet，CIDR 信任整個網段；若該網段與主機衝突，改 overlay 的 subnet 並同步改此值；留空時限流以代理位址計數）
 WWW_BACKUP_RETENTION_DAYS=14
 BACKUP_INTERVAL_SECONDS=86400
 ```
@@ -42,6 +42,8 @@ operator runbook §3，勿把明文寫入 shell 歷史、指令列參數或本�
 docker compose -f docker-compose.yml -f docker-compose.staging.yml --profile migrate up migrate
 docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d
 docker compose -f docker-compose.yml -f docker-compose.staging.yml --profile backup up -d backup
+# 選填：每日過期清理（預設 dry-run 只印計數；WWW_PURGE_APPLY=1 才刪除已過期 sessions/tokens）
+docker compose -f docker-compose.yml -f docker-compose.staging.yml --profile purge up -d purge
 ```
 
 - `scheduler` 已是常駐服務（`--watch`，60 秒一批）；`app` 只發布 loopback，

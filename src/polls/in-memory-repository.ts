@@ -262,6 +262,8 @@ export function createInMemoryPollRepository(): InMemoryPollRepository {
         cancelled_at: null,
         unpublished_at: null,
         deleted_at: null,
+        final_review_declared_at:
+          input.publish && input.finalReviewDeclared === true ? now : null,
         created_at: now,
         updated_at: now,
       };

@@ -47,6 +47,12 @@
 
 第三批進度：
 - [x] A. Feed category 篩選＋pg_trgm index（`28c2088`；migration 018 已在 PG 實跑，rollback = DROP INDEX 三條）
+
+## 第四批工作範圍（2026-12-14 續）
+
+- E. 正式票儲存決策包（docs-only）：威脅模型、讀者清單、候選方案比較、接受條件、需使用者裁定的編號決策。
+- 高敏感度護欄最小實作：正規化阻擋變體（只擴現行 high_sensitivity 概念，不自創分類）＋Final Review 自我宣告（前端必勾、migration 記錄宣告時間、後端選填不破壞既有呼叫）。
+- 不做：分類 allowlist（產品分類屬決策，列入決策包問題）、管理員人工停權端點（治理設計需另案）。
 - [x] B. Admin 建立校正申請 UI（`a97a4ce`）
 - [x] C. 前端語法檢查＋CI 步驟（`e39c446`，40 檔通過）
 - [x] D. 備份腳本（`e39c446`；容器網路實跑產生 82KB dump，pg_restore --list 驗證 176 TOC entries）

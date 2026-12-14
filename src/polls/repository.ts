@@ -1166,16 +1166,19 @@ async function insertPoll(
 ): Promise<PollRow> {
   const status: PollStatus = input.publish ? 'active' : 'draft';
   const publishedAt = input.publish ? new Date() : null;
+  const finalReviewDeclaredAt =
+    input.publish && input.finalReviewDeclared === true ? publishedAt : null;
   const result = await client.query<PollRow>(
     `INSERT INTO polls (
        creator_id, title, description, category, status,
-       eligible_rule_id, published_at, closes_at
+       eligible_rule_id, published_at, closes_at, final_review_declared_at
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      RETURNING
        id, creator_id, title, description, category, status,
        public_lifecycle_state, eligible_rule_id, published_at, archived_at, closes_at,
        revealed_at, public_lock_ends_at, cancelled_at, unpublished_at, deleted_at,
+       final_review_declared_at,
        created_at, updated_at`,
     [
       input.creatorId,
@@ -1186,6 +1189,7 @@ async function insertPoll(
       input.eligibleRuleId,
       publishedAt,
       input.closesAt,
+      finalReviewDeclaredAt,
     ],
   );
   return result.rows[0]!;

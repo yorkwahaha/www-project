@@ -40,6 +40,7 @@ export type PollRow = {
   cancelled_at: Date | null;
   unpublished_at: Date | null;
   deleted_at: Date | null;
+  final_review_declared_at?: Date | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -157,6 +158,7 @@ export type CreatePollInput = {
   eligibleRuleId: string | null;
   closesAt: Date;
   publish: boolean;
+  finalReviewDeclared?: boolean;
 };
 
 export type PollDetail = {

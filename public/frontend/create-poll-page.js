@@ -104,7 +104,7 @@ export const CREATE_POLL_LIVE_MODE_HINT = PUBLIC_CREATE_POLL_LIVE_MODE_HINT;
 export const CREATE_POLL_POLICY_PANEL_HEADING = PUBLIC_CREATE_POLL_POLICY_PANEL_HEADING;
 export const CREATE_POLL_PRECHECK_PANEL_HEADING = PUBLIC_CREATE_POLL_PRECHECK_PANEL_HEADING;
 
-export function normalizeCreatePollForm({ title, description = '', options }) {
+export function normalizeCreatePollForm({ title, description = '', options, finalReviewDeclared = false }) {
   const normalizedTitle = title.trim();
   const normalizedOptions = options.map((option) => option.trim()).filter(Boolean);
 
@@ -122,6 +122,7 @@ export function normalizeCreatePollForm({ title, description = '', options }) {
     title: normalizedTitle,
     description: description.trim(),
     options: normalizedOptions,
+    finalReviewDeclared: finalReviewDeclared === true,
   };
 }
 
@@ -150,11 +151,14 @@ export async function submitCreatePoll({
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        ...normalized,
+        title: normalized.title,
+        description: normalized.description,
+        options: normalized.options,
         category: 'general',
         eligible_rule_id: null,
         closes_at: closesAt,
         publish: true,
+        final_review_declared: normalized.finalReviewDeclared === true,
       }),
       credentials: 'same-origin',
     });
@@ -415,6 +419,11 @@ export function bootstrapCreatePollPage({
     if (submitButton.disabled) {
       return;
     }
+    const finalReviewCheckbox = documentObject.getElementById('poll-final-review');
+    if (finalReviewCheckbox && finalReviewCheckbox.checked !== true) {
+      announceToStatusRegion(message, '請先勾選 Final Review 宣告，確認此問卷不屬於高敏感度類別。');
+      return;
+    }
     setBusySubmitButton(submitButton, {
       busy: true,
       idleLabel: useLiveApi ? SUBMIT_IDLE_LABEL_LIVE : SUBMIT_IDLE_LABEL,
@@ -430,6 +439,7 @@ export function bootstrapCreatePollPage({
       options: [...documentObject.querySelectorAll('input[name="option"]')].map(
         (input) => input.value,
       ),
+      finalReviewDeclared: finalReviewCheckbox?.checked === true,
     };
 
     try {

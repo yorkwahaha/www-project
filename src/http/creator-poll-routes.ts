@@ -19,6 +19,7 @@ type CreateCreatorPollBody = {
   eligible_rule_id?: string | null;
   closes_at?: string;
   publish?: boolean;
+  final_review_declared?: boolean;
 };
 
 export function createCreatorPollRouteHandlers(
@@ -58,6 +59,7 @@ export function createCreatorPollRouteHandlers(
           eligibleRuleId: body.eligible_rule_id ?? null,
           closesAt: new Date(body.closes_at ?? ''),
           publish: body.publish === true,
+          finalReviewDeclared: body.final_review_declared === true,
         });
         sendJson(res, 201, result);
       } catch (err) {

@@ -1,7 +1,7 @@
 import { PollValidationError } from './errors.js';
+import { isBlockedCategory } from './category-normalization.js';
 
 const MIN_OPTIONS = 2;
-const BLOCKED_CATEGORIES = new Set(['high_sensitivity']);
 
 export function validateCreatePollInput(input: {
   title: string;
@@ -17,7 +17,7 @@ export function validateCreatePollInput(input: {
   if (!input.category.trim()) {
     throw new PollValidationError('category is required');
   }
-  if (BLOCKED_CATEGORIES.has(input.category.trim().toLowerCase())) {
+  if (isBlockedCategory(input.category)) {
     throw new PollValidationError('category is not allowed in MVP');
   }
   if (!Array.isArray(input.options) || input.options.length < MIN_OPTIONS) {

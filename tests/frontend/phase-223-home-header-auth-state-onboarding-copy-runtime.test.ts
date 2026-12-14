@@ -56,48 +56,6 @@ describe('Phase 223 home header auth state onboarding copy runtime', () => {
   // ultra-minimal collecting-only swipe shell. This historical runtime check
   // described the pre-Phase-301 home; current homepage assertions live in
   // tests/frontend/phase-301-home-swipe-card-visual-shell.test.ts.
-  it.skip('wires homepage onboarding notes from frontend-owned constants', async () => {
-    const ui = await loadModule('public/frontend/public-mvp-ui.js');
-    const home = await loadModule('public/frontend/public-mvp-home.js');
-    const documentObject = {
-      getElementById(id: string) {
-        if (id === 'home-sample-polls-section-note') {
-          return { replaceChildren: vi.fn(), append: vi.fn() };
-        }
-        if (id === 'home-static-examples-footer-note') {
-          return { replaceChildren: vi.fn(), append: vi.fn() };
-        }
-        if (id === 'home-account-flow-note') {
-          return { replaceChildren: vi.fn(), append: vi.fn() };
-        }
-        if (id === 'home-hero-lead') {
-          return { textContent: '' };
-        }
-        return null;
-      },
-      querySelector: () => null,
-      querySelectorAll: () => [],
-      createElement: (tag: string) => {
-        const element: Record<string, unknown> = {
-          href: '',
-          textContent: '',
-        };
-        if (tag === 'a') {
-          element.append = vi.fn();
-        }
-        if (tag === 'code') {
-          element.textContent = '';
-        }
-        return element;
-      },
-      createTextNode: (text: string) => ({ text }),
-    };
-
-    home.syncHomePageOnboardingCopy(documentObject);
-    expect(ui.PUBLIC_HOME_ACCOUNT_FLOW_REGISTRATION_NOTE).toContain('不會自動登入');
-    expect(ui.PUBLIC_HOME_SAMPLE_POLLS_SECTION_NOTE).toContain('靜態範例');
-    expect(ui.PUBLIC_HOME_STATIC_EXAMPLES_FOOTER_NOTE).toContain('常見問題');
-  });
 
   it('keeps profile-completion prompt aligned with allowed profile concepts', async () => {
     const ui = await loadModule('public/frontend/public-mvp-ui.js');

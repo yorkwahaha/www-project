@@ -89,52 +89,6 @@ describe('Phase 224 home header auth state onboarding copy runtime review checkp
   // collecting-only swipe shell. This historical review checkpoint described the
   // pre-Phase-301 home; current homepage assertions live in
   // tests/frontend/phase-301-home-swipe-card-visual-shell.test.ts.
-  it.skip('keeps public-mvp-home.js syncing copy into mount points without API calls', async () => {
-    const publicUi = await loadModule('public/frontend/public-mvp-ui.js');
-    const home = await loadModule('public/frontend/public-mvp-home.js');
-    const homeSource = stripJsComments(
-      await readFile(join(process.cwd(), 'public/frontend/public-mvp-home.js'), 'utf8'),
-    );
-    const documentObject = {
-      getElementById(id: string) {
-        if (
-          id === 'home-sample-polls-section-note' ||
-          id === 'home-static-examples-footer-note' ||
-          id === 'home-account-flow-note'
-        ) {
-          return { replaceChildren: vi.fn(), append: vi.fn() };
-        }
-        if (id === 'home-hero-lead') {
-          return { textContent: '' };
-        }
-        return null;
-      },
-      querySelector: () => null,
-      querySelectorAll: () => [],
-      createElement: (tag: string) => {
-        const element: Record<string, unknown> = { href: '', textContent: '' };
-        if (tag === 'a') {
-          element.append = vi.fn();
-        }
-        if (tag === 'code') {
-          element.textContent = '';
-        }
-        return element;
-      },
-      createTextNode: (text: string) => ({ text }),
-    };
-
-    home.syncHomePageOnboardingCopy(documentObject);
-
-    expect(publicUi.PUBLIC_HOME_ACCOUNT_FLOW_REGISTRATION_NOTE).toContain('不會自動登入');
-    expect(publicUi.PUBLIC_HOME_SAMPLE_POLLS_SECTION_NOTE).toContain('靜態範例');
-    expect(homeSource).toContain('syncHomePageAccountFlowNote');
-    expect(homeSource).toContain('syncHomePageSamplePollsSectionNote');
-    expect(homeSource).toContain('syncHomePageStaticExamplesFooterNote');
-    expect(homeSource).not.toMatch(/\bfetch\s*\(/);
-    expect(homeSource).not.toMatch(FORBIDDEN_STORAGE);
-    expect(homeSource).not.toMatch(FORBIDDEN_ELIGIBILITY_OUTCOME);
-  });
 
   it('keeps public/index.html static fallback and Phase 301 swipe-shell mount points only', async () => {
     const indexHtml = await readFile(join(process.cwd(), 'public/index.html'), 'utf8');

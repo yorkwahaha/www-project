@@ -90,90 +90,13 @@ describe('Phase 263 home account flow runtime copy review checkpoint', () => {
   // ultra-minimal collecting-only swipe shell. This historical review checkpoint
   // described the pre-Phase-301 home; current homepage assertions live in
   // tests/frontend/phase-301-home-swipe-card-visual-shell.test.ts.
-  it.skip('reviews public-mvp-home.js without engineer tokens in account flow runtime copy', async () => {
-    const doc = await readFile(join(process.cwd(), PHASE_262_DOC), 'utf8');
-    const homeSource = stripJsComments(await readFile(join(process.cwd(), PUBLIC_MVP_HOME), 'utf8'));
-
-    expect(doc).toContain('syncHomePageAccountFlowNote');
-    expect(homeSource).toContain('syncHomePageAccountFlowNote');
-    for (const marker of ENGINEER_TOKEN_MARKERS) {
-      expect(homeSource, `public-mvp-home.js must not contain ${marker}`).not.toContain(marker);
-    }
-    expect(homeSource).not.toContain('creatorSessionCode');
-    expect(homeSource).not.toContain('userIdCode');
-    expect(homeSource).toContain('PUBLIC_HOME_DEMO_CREATOR_SESSION_NOTE');
-    expect(homeSource).toContain('PUBLIC_HOME_DEMO_PROFILE_VOTE_NOTE');
-  });
 
   // Retired by Phase 301 (homepage account-flow note removed — see phase-301 test).
-  it.skip('reviews syncHomePageAccountFlowNote preserves navigation targets and mount contract', async () => {
-    const home = await loadModule(PUBLIC_MVP_HOME);
-    const ui = await loadModule('public/frontend/public-mvp-ui.js');
-    const links: Array<{ href: string; textContent: string }> = [];
-
-    const appended: unknown[] = [];
-    const note = {
-      replaceChildren: vi.fn(),
-      append: (...nodes: unknown[]) => {
-        appended.push(...nodes);
-        for (const node of nodes) {
-          if (
-            node &&
-            typeof node === 'object' &&
-            'href' in node &&
-            typeof (node as { href: string }).href === 'string'
-          ) {
-            links.push({
-              href: (node as { href: string }).href,
-              textContent: String((node as { textContent: string }).textContent ?? ''),
-            });
-          }
-        }
-      },
-    };
-
-    const documentObject = {
-      getElementById(id: string) {
-        if (id === 'home-account-flow-note') {
-          return note;
-        }
-        return null;
-      },
-      createElement: (tag: string) => {
-        const element: Record<string, unknown> = { href: '', textContent: '' };
-        if (tag === 'a') {
-          element.append = vi.fn();
-        }
-        return element;
-      },
-      createTextNode: (text: string) => ({ text }),
-    };
-
-    home.syncHomePageAccountFlowNote(documentObject);
-
-    expect(links).toEqual([
-      { href: '/registration', textContent: ui.PUBLIC_CTA_REGISTER_LABEL },
-      { href: '/login', textContent: ui.PUBLIC_CTA_SIGN_IN_LABEL },
-      { href: ui.PUBLIC_HOME_DEMO_CREATE_POLL_HREF, textContent: ui.PUBLIC_HOME_DEMO_CREATE_POLL_LINK_LABEL },
-      { href: ui.PUBLIC_HOME_PROFILE_HREF, textContent: '個人資料' },
-    ]);
-
-    const serialized = JSON.stringify(appended);
-    expect(serialized).not.toMatch(FORBIDDEN_ELIGIBILITY_OUTCOME);
-    expect(ui.PUBLIC_HOME_ACCOUNT_FLOW_REGISTRATION_NOTE).toContain('不會自動登入');
-  });
 
   // Retired by Phase 301: the swipe-shell home intentionally reuses /polls/feed
   // (fetch) and attaches a whole-card click listener; this "copy assembly without
   // fetch/listener" review described the pre-Phase-301 home. Current network /
   // listener behavior is guarded by the phase-301 home swipe shell test.
-  it.skip('reviews public-mvp-home.js as copy assembly without fetch, storage, listener, or tracking', async () => {
-    const homeSource = stripJsComments(await readFile(join(process.cwd(), PUBLIC_MVP_HOME), 'utf8'));
-
-    expect(homeSource).not.toMatch(FORBIDDEN_SIDE_EFFECTS);
-    expect(homeSource).not.toMatch(FORBIDDEN_ELIGIBILITY_OUTCOME);
-    expect(homeSource).not.toContain('Phase 263');
-  });
 
   it('keeps login, registration, and creator session modules untouched by Phase 262', async () => {
     for (const relativePath of [
@@ -189,27 +112,6 @@ describe('Phase 263 home account flow runtime copy review checkpoint', () => {
 
   // Retired by Phase 301: index.html (now the swipe shell) and public-page-copy.js
   // (Phase 301 home-swipe constants added) were intentionally changed by Phase 301.
-  it.skip('keeps public/index.html and public-page-copy.js untouched by Phase 262', async () => {
-    const indexHtml = await readFile(join(process.cwd(), INDEX_HTML), 'utf8');
-    const pageCopy = await readFile(join(process.cwd(), PUBLIC_PAGE_COPY), 'utf8');
-
-    expect(indexHtml).not.toContain('Phase 262');
-    expect(indexHtml).not.toContain('Phase 263');
-    expect(pageCopy).not.toContain('Phase 262');
-    expect(pageCopy).not.toContain('Phase 263');
-
-    for (const marker of ENGINEER_TOKEN_MARKERS) {
-      expect(indexHtml).not.toContain(marker);
-    }
-
-    expect(indexHtml).toContain('id="home-account-flow-note"');
-    expect(indexHtml).toContain('不會自動登入');
-    expect(indexHtml).toContain('測試身份示範');
-
-    const pageCopyStripped = stripJsComments(pageCopy);
-    expect(pageCopyStripped).not.toMatch(FORBIDDEN_SIDE_EFFECTS);
-    expect(pageCopyStripped).not.toMatch(/\bexport function\b/);
-  });
 
   it('keeps Phase 262-untouched frontend modules free of Phase 263 drift markers', async () => {
     const css = await readFile(join(process.cwd(), 'public/frontend/public-mvp.css'), 'utf8');

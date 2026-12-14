@@ -224,23 +224,6 @@ describe('Phase 261 public static HTML shell copy runtime review checkpoint', ()
   // ultra-minimal collecting-only swipe shell. This historical review checkpoint
   // described the pre-Phase-301 home; current homepage assertions live in
   // tests/frontend/phase-301-home-swipe-card-visual-shell.test.ts.
-  it.skip('documents homepage account note runtime engineer tokens as Phase 262 candidate only', async () => {
-    const doc = await readFile(join(process.cwd(), PHASE_261_DOC), 'utf8');
-    const homeSource = stripJsComments(
-      await readFile(join(process.cwd(), 'public/frontend/public-mvp-home.js'), 'utf8'),
-    );
-    const indexHtml = await readFile(join(process.cwd(), 'public/index.html'), 'utf8');
-
-    expect(doc).toContain('syncHomePageAccountFlowNote');
-    expect(doc).toContain('Phase 262 candidate');
-    expect(homeSource).toContain('syncHomePageAccountFlowNote');
-    expect(homeSource).not.toContain("creatorSessionCode.textContent = 'creator_session'");
-    expect(homeSource).not.toContain("userIdCode.textContent = 'X-User-Id'");
-    expect(homeSource).not.toContain('creator_session');
-    expect(homeSource).not.toContain('X-User-Id');
-    expect(indexHtml).not.toContain('creator_session');
-    expect(indexHtml).not.toContain('X-User-Id');
-  });
 
   it('keeps public frontend JS and CSS free of Phase 260/261 runtime drift markers', async () => {
     const css = await readFile(join(process.cwd(), 'public/frontend/public-mvp.css'), 'utf8');

@@ -27,8 +27,8 @@
 
 ## 進度紀錄
 
-- [ ] 工作樹分包提交
-- [ ] skipped 測試清理
+- [x] 工作樹分包提交（`2dce012` gitignore、`cab0ab1` R5 包；未 push）
+- [x] skipped 測試清理（14 個皆為 Phase 301/303 明確退役區塊，刪除後定向 8 檔 72 測試通過）
 - [ ] F05 唯讀稽核腳本
 - [ ] 過期資料清理腳本（dry-run）
 - [ ] 部署骨架（Dockerfile/CI/compose)
@@ -37,4 +37,4 @@
 
 ## 驗證紀錄
 
-（每批完成後填入指令與結果）
+- 2026-12-14 skipped 清理：8 檔定向 vitest 72 passed；`npm run typecheck` exit 0。

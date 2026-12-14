@@ -93,43 +93,6 @@ describe('Phase 227 account onboarding copy milestone checkpoint', () => {
   // syncHomePageOnboardingCopy helper were removed when the home became an
   // ultra-minimal collecting-only swipe shell. Current homepage assertions live
   // in tests/frontend/phase-301-home-swipe-card-visual-shell.test.ts.
-  it.skip('keeps home onboarding sync copy-only without API calls', async () => {
-    const publicUi = await loadModule('public/frontend/public-mvp-ui.js');
-    const home = await loadModule('public/frontend/public-mvp-home.js');
-    const homeSource = stripJsComments(
-      await readFile(join(process.cwd(), 'public/frontend/public-mvp-home.js'), 'utf8'),
-    );
-    const documentObject = {
-      getElementById(id: string) {
-        if (
-          id === 'home-sample-polls-section-note' ||
-          id === 'home-static-examples-footer-note' ||
-          id === 'home-account-flow-note'
-        ) {
-          return { replaceChildren: vi.fn(), append: vi.fn() };
-        }
-        if (id === 'home-hero-lead') {
-          return { textContent: '' };
-        }
-        return null;
-      },
-      querySelector: () => null,
-      querySelectorAll: () => [],
-      createElement: (tag: string) => {
-        const element: Record<string, unknown> = { href: '', textContent: '' };
-        if (tag === 'a') {
-          element.append = vi.fn();
-        }
-        return element;
-      },
-      createTextNode: (text: string) => ({ text }),
-    };
-
-    home.syncHomePageOnboardingCopy(documentObject);
-    expect(publicUi.PUBLIC_HOME_ACCOUNT_FLOW_REGISTRATION_NOTE).toContain('不會自動登入');
-    expect(homeSource).not.toMatch(/\bfetch\s*\(/);
-    expect(homeSource).not.toMatch(FORBIDDEN_STORAGE);
-  });
 
   it('keeps registration login profile onboarding copy aligned across static HTML and sync', async () => {
     const ui = await loadModule('public/frontend/public-mvp-ui.js');

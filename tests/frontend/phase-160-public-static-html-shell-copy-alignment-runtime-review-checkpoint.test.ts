@@ -216,21 +216,6 @@ describe('Phase 160 public static HTML shell copy alignment runtime review check
   // cluster and their runtime heading sync were removed when the home became an
   // ultra-minimal collecting-only swipe shell. Current homepage assertions live
   // in tests/frontend/phase-301-home-swipe-card-visual-shell.test.ts.
-  it.skip('documents homepage sample section and footer embedded links as intentionally not textContent-synced', async () => {
-    const homeSource = stripJsComments(
-      await readFile(join(process.cwd(), 'public/frontend/public-mvp-home.js'), 'utf8'),
-    );
-    const indexHtml = await readFile(join(process.cwd(), 'public/index.html'), 'utf8');
-
-    expect(indexHtml).toContain('data-static-examples="true"');
-    expect(indexHtml).toContain('href="/explore"');
-    expect(indexHtml).toContain('href="/results/demo"');
-    expect(indexHtml).toContain('mvp-preview-links');
-    expect(homeSource).not.toMatch(/mvp-preview-links|\.note\b/);
-    expect(homeSource).not.toMatch(/querySelectorAll\([^)]*\.mvp-meta/);
-    expect(homeSource).toContain('syncHomePageSectionHeadings');
-    expect(homeSource).toContain('.mvp-section-title');
-  });
 
   it('keeps policy-ui-placeholders.js and HELP_COPY separate from public copy allowlists', async () => {
     const publicUi = await loadModule('public/frontend/public-mvp-ui.js');

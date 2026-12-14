@@ -61,9 +61,4 @@ describe('Phase 194 post-milestone dirty state runtime drift checkpoint doc', ()
   // Phase 303 intentionally edits server.ts to add the public `GET /home/feed`
   // route, so a perpetual working-tree-equals-HEAD pin no longer holds (it would
   // also break during any future in-progress server.ts edit before commit).
-  it.skip('confirms src/http/server.ts working tree blob matches HEAD (no content drift)', () => {
-    const headBlob = gitOutput(`git rev-parse HEAD:${SERVER_TS_PATH}`);
-    const workingBlob = gitOutput(`git hash-object ${SERVER_TS_PATH}`);
-    expect(workingBlob).toBe(headBlob);
-  });
 });

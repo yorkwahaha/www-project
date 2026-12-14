@@ -23,7 +23,7 @@
 
 - 正式票儲存重設計與顯示門檻調整（AGENTS §16 stop condition，需授權＋獨立審查）。
 - 生產身分系統選型（密碼/OIDC、Email、復原流程）— 需產品決策。
-- Follow/通知管道、搜尋、管理後台 UI 的完整實作 — 列入下一批候選，本批只在有餘裕時做最小 Admin 唯讀頁。
+- Follow/通知管道、搜尋、管理後台 UI 的完整實作 — 列入下一批候選（本批已完成最小 Admin 唯讀稽核頁 `/admin`；校正決策寫入 UI 仍待辦）。
 
 ## 進度紀錄
 
@@ -41,3 +41,4 @@
 - 2026-12-14 Spread Score：typecheck exit 0；admin 5 檔 90 passed。PG 路徑原已在交易內重算，本批僅消除 service 端死值與誤導命名。
 - 2026-12-14 F05 稽核＋過期清理腳本：`node --check` 雙雙通過；source-guard 5 測試通過（含無 DATABASE_URL 時 exit 1 的行為測試）。Docker daemon 未啟動，PG 實跑未執行，待 staging 補驗。
 - 2026-12-14 部署骨架：`docker-compose.yml` 與 CI YAML 經 python yaml 解析通過；`npm run ops:audit-f05` 無 DATABASE_URL 時正確 fail-closed。docker build / CI 實跑待環境驗證。
+- 2026-12-14 Admin 唯讀頁：新增 `/admin`＋`admin-page.js`（token 僅記憶體、pagehide 清除、textContent 渲染）；3 個測試通過。寫入型決策 UI 未做。

@@ -934,6 +934,16 @@ async function routeRequest(
     return;
   }
 
+  if (method === 'GET' && path === '/admin') {
+    await sendPublicFile(res, 'admin.html', 'text/html; charset=utf-8');
+    return;
+  }
+
+  if (method === 'GET' && path === '/frontend/admin-page.js') {
+    await sendPublicFile(res, 'frontend/admin-page.js', 'text/javascript; charset=utf-8');
+    return;
+  }
+
   if (method === 'GET' && path === '/frontend/faq-page.js') {
     await sendPublicFile(res, 'frontend/faq-page.js', 'text/javascript; charset=utf-8');
     return;

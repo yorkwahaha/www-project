@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>管理稽核｜What We Wonder</title>
+    <link rel="stylesheet" href="/frontend/public-mvp.css">
+  </head>
+  <body class="mvp-body">
+    <a class="skip-link" href="#main-content">跳到主要內容</a>
+    <header id="site-header" data-nav="guest" data-active=""></header>
+    <main id="main-content" class="mvp-page mvp-info-page" aria-labelledby="admin-heading">
+      <header class="mvp-info-hero">
+        <h1 id="admin-heading">管理稽核</h1>
+        <p class="mvp-lead">
+          唯讀列出錯字更正稽核佇列。需要管理員憑證（correction:read）。
+          憑證只留在本頁記憶體，重新整理或離開頁面即清除，不寫入任何儲存。
+        </p>
+      </header>
+
+      <form id="admin-token-form">
+        <label for="admin-token-input">管理員憑證</label>
+        <input id="admin-token-input" type="password" autocomplete="off" required>
+        <button type="submit">載入佇列</button>
+      </form>
+      <p id="admin-status" class="mvp-meta" role="status"></p>
+
+      <section id="admin-audit-list" class="governance-event-list" aria-label="更正稽核佇列" hidden></section>
+    </main>
+    <script type="module" src="/frontend/public-mvp-layout.js"></script>
+    <script type="module" src="/frontend/admin-page.js"></script>
+  </body>
+</html>

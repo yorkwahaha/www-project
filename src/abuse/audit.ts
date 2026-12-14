@@ -6,7 +6,8 @@ export type AbuseAuditEventType =
   | 'duplicate_vote_rejected'
   | 'coordinated_attack_report'
   | 'malicious_poll_report'
-  | 'moderation_appeal';
+  | 'moderation_appeal'
+  | 'admin_user_sessions_revoked';
 
 export type AbuseAuditTargetType =
   | 'http_client'

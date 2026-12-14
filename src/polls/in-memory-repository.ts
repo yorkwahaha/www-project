@@ -20,6 +20,7 @@ import type {
   PollVoteTokenRow,
   UserRow,
 } from './types.js';
+import { ANONYMIZED_USER_DISPLAY_NAME } from './types.js';
 import type { TrustLevel } from './trust.js';
 import {
   PollAlreadyCancelledError,
@@ -239,6 +240,20 @@ export function createInMemoryPollRepository(): InMemoryPollRepository {
       user.residential_region = input.residential_region;
       user.trust_level = derivedTrustLevel(user);
       user.updated_at = new Date();
+      return user;
+    },
+
+    async anonymizeAndSuspendUser(userId, now) {
+      const user = users.get(userId);
+      if (!user) {
+        return null;
+      }
+      user.display_name = ANONYMIZED_USER_DISPLAY_NAME;
+      user.birth_year_month = null;
+      user.residential_region = null;
+      user.trust_level = 'low';
+      user.status = 'suspended';
+      user.updated_at = now;
       return user;
     },
 

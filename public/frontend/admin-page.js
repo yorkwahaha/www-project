@@ -130,6 +130,26 @@ export async function createCorrectionRequest(
   return response.json();
 }
 
+export async function revokeUserSessions(
+  { userId, reasonCode } = {},
+  { fetchImpl = globalThis.fetch } = {},
+) {
+  const response = await fetchImpl(
+    `/admin/users/${encodeURIComponent(userId ?? '')}/revoke-sessions`,
+    {
+      method: 'POST',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ reason_code: reasonCode }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error('Unable to revoke user sessions');
+  }
+  return response.json();
+}
+
 export function renderCorrectionAudit(root, auditList, { onReview } = {}) {
   root.replaceChildren();
   const items = Array.isArray(auditList?.items) ? auditList.items : [];
@@ -313,6 +333,28 @@ export async function bootstrapAdminPage({
       await refreshList();
     } catch {
       status.textContent = '建立失敗，請確認問卷 ID 與更正內容後再試。';
+    }
+  });
+
+  const revokeForm = documentObject.getElementById('admin-revoke-form');
+  revokeForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const read = (id) => documentObject.getElementById(id)?.value?.trim() ?? '';
+    const userId = read('admin-revoke-user-id');
+    const reasonCode = read('admin-revoke-reason-code');
+    if (!userId || !reasonCode) {
+      status.textContent = '請填寫使用者 ID 與理由代碼。';
+      return;
+    }
+    status.textContent = '撤銷中…';
+    try {
+      const result = await revokeUserSessions(
+        { userId, reasonCode },
+        { fetchImpl },
+      );
+      status.textContent = `已撤銷該使用者 ${result?.revoked_count ?? 0} 個登入工作階段（需要 user:write 權限）。`;
+    } catch {
+      status.textContent = '撤銷失敗，請確認憑證權限（user:write）與使用者 ID 後再試。';
     }
   });
 

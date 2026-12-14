@@ -82,6 +82,28 @@
             <button id="profile-clear" type="button" class="mvp-btn-secondary">清除欄位</button>
           </div>
         </form>
+
+        <section id="account-center" aria-labelledby="account-center-heading">
+          <h2 id="account-center-heading">登入裝置與帳號資料</h2>
+          <p class="mvp-form-hint">
+            顯示目前作用中的登入工作階段（不含憑證內容）。撤銷後，該裝置需重新登入。
+            匯出包含帳號、資格資料與工作階段元數據；本平台不儲存你的投票選擇，因此匯出不含任何選項資訊。
+          </p>
+          <ul id="session-list"></ul>
+          <p id="session-empty" class="mvp-form-hint">目前沒有作用中的登入工作階段。</p>
+          <div class="mvp-form-actions">
+            <button id="revoke-other-sessions" type="button" class="mvp-btn-secondary">撤銷其他裝置的登入</button>
+            <button id="export-account-data" type="button" class="mvp-btn-secondary">匯出我的資料</button>
+          </div>
+          <div class="mvp-form-actions">
+            <button id="delete-account" type="button" class="mvp-btn-secondary">刪除帳號</button>
+          </div>
+          <p class="mvp-form-hint">
+            刪除帳號會匿名化並停用帳號（清除顯示名稱與資格欄位、撤銷全部登入），
+            但基於稽核與資料完整性，治理紀錄會保留。刪除後無法以原帳號登入。
+          </p>
+          <p id="account-center-message" class="mvp-profile-status" role="status" aria-live="polite"></p>
+        </section>
       </div>
 
       <p id="profile-form-message" class="mvp-profile-status" role="status" aria-live="polite"></p>

@@ -5,7 +5,10 @@ import type {
   PublicLifecycleSchedulerBatchResult,
   PublicLifecycleSchedulerService,
 } from '../../src/polls/lifecycle-scheduler-service.js';
-import { runLifecycleSchedulerCommand } from '../../src/polls/lifecycle-scheduler-runner.js';
+import {
+  runLifecycleSchedulerCommand,
+  runLifecycleSchedulerLoop,
+} from '../../src/polls/lifecycle-scheduler-runner.js';
 
 const pollId = '11111111-1111-4111-8111-111111111111';
 
@@ -60,7 +63,7 @@ describe('lifecycle scheduler runner', () => {
     expect(command.runDuePublicLifecycleAdvancementBatch).not.toHaveBeenCalled();
     expect(command.writeSummary).not.toHaveBeenCalled();
     expect(command.writeError).toHaveBeenCalledWith(
-      'lifecycle-scheduler: usage: scheduler:lifecycle -- --limit <1..100>',
+      'lifecycle-scheduler: usage: scheduler:lifecycle -- [--limit <1..100>] [--watch] [--interval-ms <1000..3600000>]',
     );
   });
 
@@ -98,6 +101,89 @@ describe('lifecycle scheduler runner', () => {
     expect(writeSummary).not.toHaveBeenCalled();
     expect(writeError).toHaveBeenCalledWith('lifecycle-scheduler: run failed');
     expect(writeError.mock.calls[0]![0]).not.toContain(pollId);
+  });
+
+  it('watch loop repeats bounded batches until aborted, then exits 0', async () => {
+    const controller = new AbortController();
+    const writeSummary = vi.fn();
+    const writeError = vi.fn();
+    const runDuePublicLifecycleAdvancementBatch = vi.fn(async () => ({
+      candidate_count: 0,
+      advanced: [],
+      failed: [],
+    }));
+    const sleep = vi.fn(async () => {
+      if (sleep.mock.calls.length >= 2) {
+        controller.abort();
+      }
+    });
+
+    const code = await runLifecycleSchedulerLoop(
+      ['--watch', '--limit', '5', '--interval-ms', '1000'],
+      {
+        scheduler: { runDuePublicLifecycleAdvancementBatch },
+        writeSummary,
+        writeError,
+        sleep,
+        signal: controller.signal,
+      },
+    );
+
+    expect(code).toBe(0);
+    expect(runDuePublicLifecycleAdvancementBatch).toHaveBeenCalledTimes(2);
+    expect(runDuePublicLifecycleAdvancementBatch).toHaveBeenCalledWith(5);
+    expect(sleep).toHaveBeenCalledWith(1000, controller.signal);
+    expect(writeError).not.toHaveBeenCalled();
+  });
+
+  it('watch loop survives a failed batch and reports only the generic message', async () => {
+    const controller = new AbortController();
+    const writeSummary = vi.fn();
+    const writeError = vi.fn();
+    const runDuePublicLifecycleAdvancementBatch = vi
+      .fn()
+      .mockRejectedValueOnce(new Error(`boom ${pollId}`))
+      .mockResolvedValue({ candidate_count: 0, advanced: [], failed: [] });
+    const sleep = vi.fn(async () => {
+      if (sleep.mock.calls.length >= 2) {
+        controller.abort();
+      }
+    });
+
+    const code = await runLifecycleSchedulerLoop(['--watch'], {
+      scheduler: { runDuePublicLifecycleAdvancementBatch },
+      writeSummary,
+      writeError,
+      sleep,
+      signal: controller.signal,
+    });
+
+    expect(code).toBe(0);
+    expect(runDuePublicLifecycleAdvancementBatch).toHaveBeenCalledTimes(2);
+    expect(writeError).toHaveBeenCalledWith('lifecycle-scheduler: run failed');
+    expect(writeError.mock.calls[0]![0]).not.toContain(pollId);
+  });
+
+  it.each([
+    ['--watch', '--interval-ms', '999'],
+    ['--watch', '--interval-ms', '3600001'],
+    ['--watch', '--watch'],
+    ['--limit', '5'],
+  ])('watch loop rejects invalid arguments: %j', async (...args: string[]) => {
+    const writeSummary = vi.fn();
+    const writeError = vi.fn();
+    const scheduler: PublicLifecycleSchedulerService = {
+      runDuePublicLifecycleAdvancementBatch: vi.fn(async () => ({
+        candidate_count: 0,
+        advanced: [],
+        failed: [],
+      })),
+    };
+
+    await expect(
+      runLifecycleSchedulerLoop(args, { scheduler, writeSummary, writeError }),
+    ).resolves.toBe(1);
+    expect(scheduler.runDuePublicLifecycleAdvancementBatch).not.toHaveBeenCalled();
   });
 
   it('is not imported by normal HTTP application startup', async () => {

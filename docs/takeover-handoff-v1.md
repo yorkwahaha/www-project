@@ -112,3 +112,21 @@
 - 2026-12-14 第三批驗證：migrate 至 018 後 `test:integration` 27 檔 117 通過；`npm test` **637 檔 3,200 通過、0 跳過**；typecheck、`check:frontend`（40 檔）exit 0。備份腳本容器實跑＋`pg_restore --list` 驗證通過；一次性容器/網路/備份目錄已清理。CI 待首次 push 驗證。
 - 第三批 commits（未 push）：`28c2088` category+index、`a97a4ce` Admin 建立申請、`e39c446` 語法檢查+備份，及本交接更新。
 - 2026-12-14 第六批驗證：`npm test` **641 檔 3,214 通過、0 跳過**；typecheck、`check:frontend` exit 0。Puppeteer 真模擬改版前後比對（375 明暗＋1280 桌面）逐頁目視通過：橫幅/demo 列消失、底部 tab＋FAB 到位、feed 窄欄單欄、桌面 tab 列正確隱藏。
+
+## 第十批工作範圍（2026-12-14 續，使用者選定盤點五刀中的第 2–4 刀）
+
+- 第 2 刀（身分基礎）：session 中心 API 與 `/profile` UI（清單/單一撤銷/撤銷其他裝置）、
+  `GET /users/me/export`、匿名化帳號刪除（`DELETE /users/me`）、管理員動態撤銷
+  `POST /admin/users/:id/revoke-sessions`（新 `user:write` 權限＋稽核，migration 020）、
+  production 缺 resolver 啟動拒絕、順手修品質回饋 status 守門（GAP-3）。
+- 第 3 刀（營運盲區）：經 scrubber 的 request log（pattern-only）、`GET /metrics` 聚合計數、
+  scheduler `--watch` 常駐模式、備份 sidecar＋offsite 複製＋`ops:verify-backup`、compose scheduler/backup。
+- 第 4 刀（staging 骨架）：CI 加 docker build、`docker-compose.staging.yml`＋`deploy/Caddyfile`、
+  `docs/staging-deployment-runbook-v1.md`。未 push、未建真主機（缺 operator 輸入，見硬化文件「尚未完成」）。
+- 明細與隱私邊界：`docs/auth-session-center-and-ops-hardening-v1.md`。
+
+第十批驗證：`npm test` **645 檔 3,248 通過、0 跳過**；typecheck、`check:frontend`（41 檔）、
+`migrate:check`（20 檔）exit 0；PG integration **27 檔 119 通過**（migration 020 實套＋新 repo/匿名化案例）；
+docker build 成功，一次性容器 smoke：health/metrics 200、投票停收 503、sessions 未登入 401、
+admin 撤銷無憑證 401/持 `user:write` 200、watch 排程多批＋SIGTERM exit 0、備份 verify `ok:true`（172 TOC）。
+一次性容器/網路/image 已清理。未 commit、未 push（待使用者明確指示；分支尚無 upstream）。

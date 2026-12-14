@@ -53,6 +53,16 @@
         <button type="submit">建立申請</button>
       </form>
 
+      <form id="admin-revoke-form" class="mvp-form">
+        <h2>撤銷使用者登入工作階段</h2>
+        <p class="mvp-form-hint">需要管理員憑證具備 user:write 權限；撤銷會立即生效並寫入稽核紀錄，不需重啟服務。</p>
+        <label for="admin-revoke-user-id">使用者 ID</label>
+        <input id="admin-revoke-user-id" type="text" autocomplete="off" required>
+        <label for="admin-revoke-reason-code">理由代碼（小寫英數與底線）</label>
+        <input id="admin-revoke-reason-code" type="text" autocomplete="off" required>
+        <button type="submit">撤銷全部登入</button>
+      </form>
+
       <form id="admin-decision-form" class="mvp-form" hidden>
         <fieldset>
           <legend>我的決定（獨立盲審，定案前看不到他人決定）</legend>

@@ -31,6 +31,7 @@ import {
   setBusySubmitButton,
 } from './public-mvp-ui.js';
 import { mountSiteChrome } from './public-mvp-layout.js';
+import { clearAccountCenter, mountAccountCenter } from './account-center.js';
 import { SESSION_LOGOUT_EVENT } from './login-state-logout.js';
 import {
   LOGIN_STATE_AUTHENTICATED,
@@ -469,6 +470,7 @@ export async function mountProfilePage(documentObject = document, options = {}) 
   function clearPrivateForm() {
     applyProfileToForm(form, { birth_year_month: null, residential_region: null });
     setProfilePageAuthVisibility(documentObject, false);
+    clearAccountCenter(documentObject);
   }
   function endPrivateView() {
     lifetime.abort();
@@ -517,6 +519,7 @@ export async function mountProfilePage(documentObject = document, options = {}) 
   }
 
   wireProfileForm(form, { fetchImpl, announce, signal: lifetime.signal });
+  mountAccountCenter(documentObject, { fetchImpl, signal: lifetime.signal });
   return { status: 'authenticated' };
 }
 

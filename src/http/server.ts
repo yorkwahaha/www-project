@@ -39,6 +39,14 @@ import {
   createRegistrationRouteHandlers,
   type RegistrationRouteOptions,
 } from './registration-routes.js';
+import { createUserSessionRouteHandlers } from './user-session-routes.js';
+import type { UserSessionRepository } from '../user-sessions/repository.js';
+import { createRequestMetrics, type RequestMetrics } from '../logging/metrics.js';
+import {
+  buildRequestLogRecord,
+  emitRequestLogRecord,
+  toHttpRoutePattern,
+} from '../logging/request-log.js';
 
 export type { AdminCorrectionServices } from './admin-routes.js';
 
@@ -68,6 +76,12 @@ export type HttpServerOptions = {
   registration?: RegistrationRouteOptions;
   rateLimit?: false | HttpRateLimitOptions | HttpRateLimiter;
   abuseAudit?: AbuseAuditEventRepository;
+  /** Session-center/account routes. Omitted routes answer 404. */
+  userSessionRepository?: UserSessionRepository;
+  /** true = stdout JSON lines; function = custom sink; omitted = silent. */
+  requestLog?: boolean | ((record: unknown) => void);
+  /** Expose GET /metrics process counters when true. */
+  metrics?: boolean;
   /**
    * Database readiness. Omitted probes stay unavailable and do not open a pool.
    * Throw or false both become a fixed 503 with no driver detail.
@@ -78,6 +92,14 @@ export type HttpServerOptions = {
 export function createHttpServer(options: HttpServerOptions) {
   if ((options.adminCorrection === undefined) !== (options.adminAuth === undefined)) {
     throw new Error('adminCorrection and adminAuth must be configured together');
+  }
+  // Fail closed: a production server must never fall back to the test
+  // X-User-Id resolver by omission.
+  if (
+    process.env.APP_ENV?.trim() === 'production' &&
+    options.userAuthResolver === undefined
+  ) {
+    throw new Error('userAuthResolver is required when APP_ENV=production');
   }
   const userAuthResolver =
     options.userAuthResolver ?? createDefaultTestUserAuthResolver();
@@ -116,6 +138,23 @@ export function createHttpServer(options: HttpServerOptions) {
   const registrationRoutes = options.registration
     ? createRegistrationRouteHandlers(options.registration)
     : null;
+  const userSessionRoutes = options.userSessionRepository
+    ? createUserSessionRouteHandlers({
+        userAuthResolver,
+        sessionRepository: options.userSessionRepository,
+        pollService: options.pollService,
+        allowedOrigins: options.loginSession?.config.allowedOrigins,
+        abuseAudit: options.abuseAudit ?? null,
+        adminAuth: options.adminAuth ?? null,
+      })
+    : null;
+  const requestMetrics = createRequestMetrics();
+  const requestLogSink: ((record: unknown) => void) | null =
+    options.requestLog === true
+      ? (record) => process.stdout.write(`${JSON.stringify(record)}\n`)
+      : typeof options.requestLog === 'function'
+        ? options.requestLog
+        : null;
   const requirePublicVoteUserAuth = async (req: IncomingMessage): Promise<string> => {
     const auth = await userAuthResolver.resolveUserAuth(req);
     if (auth === null) {
@@ -132,6 +171,33 @@ export function createHttpServer(options: HttpServerOptions) {
   return createServer(async (req, res) => {
     try {
       const requestUrl = new URL(req.url ?? '/', 'http://localhost');
+      const startedAtMs = Date.now();
+      const methodLabel = req.method ?? 'GET';
+      const routePattern = toHttpRoutePattern(requestUrl.pathname);
+      res.on('finish', () => {
+        requestMetrics.record(methodLabel, routePattern, res.statusCode);
+        if (requestLogSink !== null) {
+          try {
+            emitRequestLogRecord(
+              buildRequestLogRecord({
+                method: methodLabel,
+                routePattern,
+                statusCode: res.statusCode,
+                durationMs: Date.now() - startedAtMs,
+              }),
+              (line) => {
+                if (typeof options.requestLog === 'function') {
+                  options.requestLog(JSON.parse(line) as unknown);
+                } else {
+                  process.stdout.write(`${line}\n`);
+                }
+              },
+            );
+          } catch {
+            // Logging must never affect request handling.
+          }
+        }
+      });
       if (options.submissionsPaused) {
         const votePage = req.method === 'GET' && /^\/vote\/[^/]+$/.test(requestUrl.pathname);
         const submission = req.method === 'POST' &&
@@ -183,6 +249,8 @@ export function createHttpServer(options: HttpServerOptions) {
         registrationRoutes,
         rateLimiter,
         options.abuseAudit ?? null,
+        userSessionRoutes,
+        { enabled: options.metrics === true, metrics: requestMetrics },
       );
     } catch {
       sendJson(res, 500, { error: 'INTERNAL_ERROR', message: 'Internal server error' });
@@ -204,6 +272,14 @@ function getHttpRateLimitBucket(
   }
 
   if (method === 'PUT' && path === '/users/me/profile') {
+    return 'account_write';
+  }
+
+  if (
+    (method === 'POST' && path === '/users/me/sessions/revoke-others') ||
+    (method === 'DELETE' && /^\/users\/me\/sessions\/[^/]+$/.test(path)) ||
+    (method === 'DELETE' && path === '/users/me')
+  ) {
     return 'account_write';
   }
 
@@ -289,6 +365,15 @@ function getHttpRateLimitAuditRoute(method: string, path: string): string {
   if (method === 'PUT' && path === '/users/me/profile') {
     return '/users/me/profile';
   }
+  if (path === '/users/me/sessions/revoke-others') {
+    return '/users/me/sessions/revoke-others';
+  }
+  if (path.startsWith('/users/me/sessions/')) {
+    return '/users/me/sessions/:sessionId';
+  }
+  if (path === '/users/me' || path.startsWith('/users/me/')) {
+    return '/users/me/route';
+  }
   if (path.startsWith('/creator/polls/')) {
     return '/creator/polls/:pollId';
   }
@@ -315,6 +400,8 @@ async function routeRequest(
   registrationRoutes: ReturnType<typeof createRegistrationRouteHandlers> | null,
   rateLimiter: HttpRateLimiter | null,
   abuseAudit: AbuseAuditEventRepository | null,
+  userSessionRoutes: ReturnType<typeof createUserSessionRouteHandlers> | null,
+  metricsControl: { enabled: boolean; metrics: RequestMetrics },
 ): Promise<void> {
   const method = req.method ?? 'GET';
   const url = new URL(req.url ?? '/', 'http://localhost');
@@ -337,6 +424,15 @@ async function routeRequest(
 
   if (method === 'GET' && path === '/health') {
     sendJson(res, 200, getHealthStatus());
+    return;
+  }
+
+  if (path === '/metrics') {
+    if (method !== 'GET' || !metricsControl.enabled) {
+      sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
+      return;
+    }
+    sendJson(res, 200, metricsControl.metrics.snapshot());
     return;
   }
 
@@ -380,6 +476,14 @@ async function routeRequest(
       await userProfileRoutes.handleGetMe(req, res);
       return;
     }
+    if (method === 'DELETE') {
+      if (!userSessionRoutes) {
+        sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
+        return;
+      }
+      await userSessionRoutes.handleDeleteMyAccount(req, res);
+      return;
+    }
     sendJson(res, 405, { error: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' });
     return;
   }
@@ -395,6 +499,53 @@ async function routeRequest(
       return;
     }
     sendJson(res, 405, { error: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' });
+    return;
+  }
+
+  if (path === '/users/me/sessions' || path === '/users/me/export') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!userSessionRoutes) {
+      sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
+      return;
+    }
+    if (path === '/users/me/sessions' && method === 'GET') {
+      await userSessionRoutes.handleGetMySessions(req, res);
+      return;
+    }
+    if (path === '/users/me/export' && method === 'GET') {
+      await userSessionRoutes.handleGetMyExport(req, res);
+      return;
+    }
+    sendJson(res, 405, { error: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' });
+    return;
+  }
+
+  if (path === '/users/me/sessions/revoke-others') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!userSessionRoutes) {
+      sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
+      return;
+    }
+    if (method !== 'POST') {
+      sendJson(res, 405, { error: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' });
+      return;
+    }
+    await userSessionRoutes.handlePostRevokeOtherSessions(req, res);
+    return;
+  }
+
+  const userSessionMatch = path.match(/^\/users\/me\/sessions\/([^/]+)$/);
+  if (userSessionMatch) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!userSessionRoutes) {
+      sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
+      return;
+    }
+    if (method !== 'DELETE') {
+      sendJson(res, 405, { error: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' });
+      return;
+    }
+    await userSessionRoutes.handleDeleteMySession(req, res, userSessionMatch[1]!);
     return;
   }
 
@@ -877,6 +1028,11 @@ async function routeRequest(
     return;
   }
 
+  if (method === 'GET' && path === '/frontend/account-center.js') {
+    await sendPublicFile(res, 'frontend/account-center.js', 'text/javascript; charset=utf-8');
+    return;
+  }
+
   if (method === 'GET' && path === '/frontend/profile-completion-prompt.js') {
     await sendPublicFile(
       res,
@@ -1115,6 +1271,26 @@ async function routeRequest(
       handleAdminRouteError(res, err);
       return;
     }
+    const adminUserRevokeMatch = path.match(/^\/admin\/users\/([^/]+)\/revoke-sessions$/);
+    if (adminUserRevokeMatch && method === 'POST') {
+      const targetUserId = adminUserRevokeMatch[1]!;
+      if (!POLL_ID_PATTERN.test(targetUserId)) {
+        sendJson(res, 400, { error: 'INVALID_USER_ID', message: 'Invalid user id' });
+        return;
+      }
+      if (!userSessionRoutes) {
+        sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
+        return;
+      }
+      await userSessionRoutes.handlePostAdminRevokeUserSessions(
+        req,
+        res,
+        targetUserId,
+        principal,
+      );
+      return;
+    }
+
     if (path === '/admin/correction-requests' && method === 'POST') {
       await adminRoutes.handlePostCorrectionRequests(req, res, principal);
       return;

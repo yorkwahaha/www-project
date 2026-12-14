@@ -1,0 +1,70 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createHttpServer } from '../../src/http/server.js';
+import { createInMemoryPollRepository } from '../../src/polls/in-memory-repository.js';
+import { createPollService } from '../../src/polls/service.js';
+import { withServer } from './helpers/admin-http-fixture.js';
+
+const pollId = '11111111-1111-4111-8111-111111111111';
+
+describe('metrics endpoint and request log sink', () => {
+  it('returns 404 for /metrics when not enabled', async () => {
+    const server = createHttpServer({
+      pollService: createPollService(createInMemoryPollRepository()),
+    });
+
+    await withServer(server, async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/metrics`);
+      expect(response.status).toBe(404);
+    });
+  });
+
+  it('returns aggregated counters keyed by route pattern only', async () => {
+    const server = createHttpServer({
+      pollService: createPollService(createInMemoryPollRepository()),
+      metrics: true,
+    });
+
+    await withServer(server, async (baseUrl) => {
+      await fetch(`${baseUrl}/health`);
+      await fetch(`${baseUrl}/polls/${pollId}/results`);
+
+      const first = await (await fetch(`${baseUrl}/metrics`)).json() as {
+        requests_total: number;
+        routes: Record<string, { total: number }>;
+      };
+      expect(first.requests_total).toBeGreaterThanOrEqual(2);
+      expect(first.routes['GET /health']?.total).toBe(1);
+      expect(first.routes['GET /polls/:id/results']?.total).toBe(1);
+      expect(JSON.stringify(first)).not.toContain(pollId);
+    });
+  });
+
+  it('emits scrubbed request log records through the configured sink', async () => {
+    const records: unknown[] = [];
+    const server = createHttpServer({
+      pollService: createPollService(createInMemoryPollRepository()),
+      requestLog: (record) => {
+        records.push(record);
+      },
+    });
+
+    await withServer(server, async (baseUrl) => {
+      await fetch(`${baseUrl}/polls/${pollId}/results?option_id=secret`);
+      await vi.waitFor(() => {
+        expect(records.length).toBeGreaterThan(0);
+      });
+
+      const serialized = JSON.stringify(records);
+      expect(serialized).not.toContain(pollId);
+      expect(serialized).not.toContain('option_id');
+      expect(serialized).not.toContain('secret');
+      expect(records).toContainEqual(
+        expect.objectContaining({
+          event: 'http_request',
+          method: 'GET',
+          route: '/polls/:id/results',
+        }),
+      );
+    });
+  });
+});

@@ -4,6 +4,18 @@ import type { IncomingMessage } from 'node:http';
 export const USER_SESSION_COOKIE_NAME = 'www_session';
 export const USER_SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
+export function serializeClearedUserSessionCookie(): string {
+  return [
+    `${USER_SESSION_COOKIE_NAME}=`,
+    'HttpOnly',
+    'Secure',
+    'SameSite=Lax',
+    'Path=/',
+    'Max-Age=0',
+    'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+  ].join('; ');
+}
+
 export function sha256UserSessionToken(token: string): Buffer {
   return createHash('sha256').update(token, 'utf8').digest();
 }

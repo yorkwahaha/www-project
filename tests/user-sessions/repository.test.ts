@@ -103,4 +103,84 @@ describe('production user session repository foundation', () => {
     const found = await repository.findSessionByDigest(tokenSha256);
     expect(found?.revoked_at).toEqual(revokedAt);
   });
+
+  it('lists only active unexpired sessions for the requested user, without digests', async () => {
+    const repository = createInMemoryUserSessionRepository();
+    repository.seedUser(userId);
+    repository.seedUser('33333333-3333-4333-8333-333333333333');
+    const now = new Date('2026-06-06T12:00:00.000Z');
+    await repository.insertSession(sessionRow());
+    await repository.insertSession(
+      sessionRow({
+        session_id: '44444444-4444-4444-8444-444444444444',
+        token_sha256: Buffer.alloc(32, 4),
+        created_at: new Date('2026-06-06T06:00:00.000Z'),
+      }),
+    );
+    await repository.insertSession(
+      sessionRow({
+        session_id: '55555555-5555-4555-8555-555555555555',
+        token_sha256: Buffer.alloc(32, 5),
+        revoked_at: new Date('2026-06-06T01:00:00.000Z'),
+      }),
+    );
+    await repository.insertSession(
+      sessionRow({
+        session_id: '66666666-6666-4666-8666-666666666666',
+        token_sha256: Buffer.alloc(32, 6),
+        user_id: '33333333-3333-4333-8333-333333333333',
+      }),
+    );
+
+    const listed = await repository.listActiveSessionsByUser(userId, now);
+
+    expect(listed.map((row) => row.session_id)).toEqual([
+      '44444444-4444-4444-8444-444444444444',
+      sessionId,
+    ]);
+    for (const row of listed) {
+      expect(row).not.toHaveProperty('token_sha256');
+    }
+  });
+
+  it('revokes a session only for its owner', async () => {
+    const repository = createInMemoryUserSessionRepository();
+    repository.seedUser(userId);
+    await repository.insertSession(sessionRow());
+
+    const revokedAt = new Date('2026-06-06T13:00:00.000Z');
+    await expect(
+      repository.revokeSessionForUser(
+        sessionId,
+        '33333333-3333-4333-8333-333333333333',
+        revokedAt,
+      ),
+    ).resolves.toBe(false);
+    await expect(
+      repository.revokeSessionForUser(sessionId, userId, revokedAt),
+    ).resolves.toBe(true);
+  });
+
+  it('revokes all user sessions except an optional kept session', async () => {
+    const repository = createInMemoryUserSessionRepository();
+    repository.seedUser(userId);
+    await repository.insertSession(sessionRow());
+    await repository.insertSession(
+      sessionRow({
+        session_id: '44444444-4444-4444-8444-444444444444',
+        token_sha256: Buffer.alloc(32, 4),
+      }),
+    );
+
+    const revokedAt = new Date('2026-06-06T13:00:00.000Z');
+    await expect(
+      repository.revokeAllUserSessions(userId, revokedAt, sessionId),
+    ).resolves.toBe(1);
+
+    const kept = await repository.listActiveSessionsByUser(userId, revokedAt);
+    expect(kept.map((row) => row.session_id)).toEqual([sessionId]);
+
+    await expect(repository.revokeAllUserSessions(userId, revokedAt)).resolves.toBe(1);
+    await expect(repository.listActiveSessionsByUser(userId, revokedAt)).resolves.toEqual([]);
+  });
 });

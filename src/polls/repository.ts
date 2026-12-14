@@ -27,6 +27,7 @@ import type {
   PublicFeedPollRow,
   UserRow,
 } from './types.js';
+import { ANONYMIZED_USER_DISPLAY_NAME } from './types.js';
 import {
   PollAlreadyCancelledError,
   PollAlreadyUnpublishedError,
@@ -60,6 +61,7 @@ export type PollRepository = {
   }): Promise<UserRow | null>;
   findUserById(userId: string): Promise<UserRow | null>;
   updateUserProfile(userId: string, input: UpdateUserProfileInput): Promise<UserRow | null>;
+  anonymizeAndSuspendUser(userId: string, now: Date): Promise<UserRow | null>;
   createPollWithOptions(input: CreatePollInput): Promise<PollRow>;
   findPollById(pollId: string): Promise<PollRow | null>;
   listOptionsByPollId(pollId: string): Promise<PollOptionRow[]>;
@@ -176,6 +178,7 @@ export function createPgPollRepository(pool: Pool): PollRepository {
     createRegisteredUser: (input) => createRegisteredUser(pool, input),
     findUserById: (userId) => findUserById(pool, userId),
     updateUserProfile: (userId, input) => updateUserProfile(pool, userId, input),
+    anonymizeAndSuspendUser: (userId, now) => anonymizeAndSuspendUser(pool, userId, now),
     createPollWithOptions: (input) => createPollWithOptions(pool, input),
     findPollById: (pollId) => findPollById(pool, pollId),
     listOptionsByPollId: (pollId) => listOptionsByPollId(pool, pollId),
@@ -1076,6 +1079,29 @@ async function updateUserProfile(
        birth_year_month, residential_region,
        created_at, updated_at`,
     [userId, birthDate, input.residential_region],
+  );
+  return result.rows[0] ?? null;
+}
+
+async function anonymizeAndSuspendUser(
+  pool: Pool,
+  userId: string,
+  now: Date,
+): Promise<UserRow | null> {
+  const result = await pool.query<UserRow>(
+    `UPDATE users
+     SET display_name = $2,
+         birth_year_month = NULL,
+         residential_region = NULL,
+         trust_level = 'low',
+         status = 'suspended',
+         updated_at = $3
+     WHERE id = $1
+     RETURNING
+       id, display_name, trust_level, status,
+       birth_year_month, residential_region,
+       created_at, updated_at`,
+    [userId, ANONYMIZED_USER_DISPLAY_NAME, now],
   );
   return result.rows[0] ?? null;
 }

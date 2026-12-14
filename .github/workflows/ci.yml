@@ -18,6 +18,7 @@ jobs:
       - run: npm run migrate:check
       - run: npm run check:frontend
       - run: npm test
+      - run: docker build -t www-project:ci .
 
   pg-integration:
     runs-on: ubuntu-latest

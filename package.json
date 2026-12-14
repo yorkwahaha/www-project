@@ -24,7 +24,8 @@
     "ops:audit-f05": "node scripts/audit-f05-split-rows.mjs",
     "ops:purge-expired": "node scripts/purge-expired-data.mjs",
     "check:frontend": "node scripts/check-frontend-syntax.mjs",
-    "ops:backup": "node scripts/backup-pg.mjs"
+    "ops:backup": "node scripts/backup-pg.mjs",
+    "ops:verify-backup": "node scripts/verify-backup.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.29",

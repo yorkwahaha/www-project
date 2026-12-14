@@ -19,12 +19,36 @@ export type UserSessionLookupRow = UserSessionRow & {
   user_status: string;
 };
 
+/** Session-center summary. Deliberately excludes token digest material. */
+export type UserSessionSummaryRow = {
+  session_id: string;
+  user_id: string;
+  created_at: Date;
+  expires_at: Date;
+  last_used_at: Date | null;
+};
+
 export type UserSessionRepository = {
   findUserById(userId: string): Promise<UserSessionUserRow | null>;
   insertSession(row: UserSessionRow): Promise<void>;
   findSessionByDigest(tokenSha256: Buffer): Promise<UserSessionLookupRow | null>;
   markSessionUsed(sessionId: string, lastUsedAt: Date): Promise<boolean>;
   revokeSession(sessionId: string, revokedAt: Date): Promise<boolean>;
+  listActiveSessionsByUser(
+    userId: string,
+    now: Date,
+    limit?: number,
+  ): Promise<UserSessionSummaryRow[]>;
+  revokeSessionForUser(
+    sessionId: string,
+    userId: string,
+    revokedAt: Date,
+  ): Promise<boolean>;
+  revokeAllUserSessions(
+    userId: string,
+    revokedAt: Date,
+    exceptSessionId?: string | null,
+  ): Promise<number>;
 };
 
 export function createPgUserSessionRepository(pool: Pool): UserSessionRepository {
@@ -103,6 +127,45 @@ export function createPgUserSessionRepository(pool: Pool): UserSessionRepository
         [sessionId, revokedAt],
       );
       return result.rowCount === 1;
+    },
+
+    async listActiveSessionsByUser(userId, now, limit = 20) {
+      const boundedLimit = Math.min(Math.max(Math.floor(limit) || 20, 1), 100);
+      const result = await pool.query<UserSessionSummaryRow>(
+        `SELECT session_id, user_id, created_at, expires_at, last_used_at
+         FROM user_sessions
+         WHERE user_id = $1
+           AND revoked_at IS NULL
+           AND expires_at > $2
+         ORDER BY created_at DESC
+         LIMIT $3`,
+        [userId, now, boundedLimit],
+      );
+      return result.rows;
+    },
+
+    async revokeSessionForUser(sessionId, userId, revokedAt) {
+      const result = await pool.query(
+        `UPDATE user_sessions
+         SET revoked_at = $3
+         WHERE session_id = $1
+           AND user_id = $2
+           AND revoked_at IS NULL`,
+        [sessionId, userId, revokedAt],
+      );
+      return result.rowCount === 1;
+    },
+
+    async revokeAllUserSessions(userId, revokedAt, exceptSessionId = null) {
+      const result = await pool.query(
+        `UPDATE user_sessions
+         SET revoked_at = $2
+         WHERE user_id = $1
+           AND revoked_at IS NULL
+           AND ($3::uuid IS NULL OR session_id <> $3::uuid)`,
+        [userId, revokedAt, exceptSessionId],
+      );
+      return result.rowCount ?? 0;
     },
   };
 }

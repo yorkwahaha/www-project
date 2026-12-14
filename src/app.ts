@@ -46,6 +46,8 @@ export function createApp(): WwwApp {
         createPgPublicGovernanceEventRepository(pool),
       );
       const creatorSessionConfig = createCreatorSessionConfigFromEnv();
+      const appEnv = process.env.APP_ENV?.trim() ?? '';
+      const productionLike = appEnv === '' || appEnv === 'production';
       const server = createHttpServer({
         pollService,
         // Keep the executable closed to submissions until storage privacy review passes.
@@ -76,6 +78,9 @@ export function createApp(): WwwApp {
           createHttpRateLimitOptionsFromEnv(),
         ),
         abuseAudit: createPgAbuseAuditEventRepository(pool),
+        userSessionRepository,
+        requestLog: productionLike,
+        metrics: productionLike,
         checkReady: () => checkDatabaseReady(),
         creatorSession: {
           config: creatorSessionConfig,
@@ -97,7 +102,10 @@ export function createAppWithPollService(pollService: PollService): WwwApp {
       return getHealthStatus();
     },
     startHttpServer(port = Number(process.env.PORT ?? 3000)) {
-      const server = createHttpServer({ pollService });
+      const server = createHttpServer({
+        pollService,
+        userAuthResolver: createUserAuthResolverFromEnv(),
+      });
       listenOnRequestedHost(server, port);
       return server;
     },

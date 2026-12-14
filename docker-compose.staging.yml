@@ -1,0 +1,38 @@
+# Staging overlay. Usage (on the staging host, with a private .env file):
+#   docker compose -f docker-compose.yml -f docker-compose.staging.yml --profile migrate up migrate
+#   docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d
+# Operator inputs that MUST be provided in .env (never commit real values):
+#   POSTGRES_PASSWORD, WWW_DOMAIN, CADDY_EMAIL,
+#   USER_AUTH_CREDENTIALS_JSON, ADMIN_AUTH_CREDENTIALS_JSON,
+#   LOGIN_SESSION_ALLOWED_ORIGINS_JSON=https://<WWW_DOMAIN>
+# See docs/staging-deployment-runbook-v1.md. This overlay only exists in the
+# repository; no staging host has been provisioned by this change.
+services:
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      - app
+    environment:
+      WWW_DOMAIN: ${WWW_DOMAIN:?WWW_DOMAIN is required for staging}
+      CADDY_EMAIL: ${CADDY_EMAIL:?CADDY_EMAIL is required for staging}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - www-caddy-data:/data
+      - www-caddy-config:/config
+    restart: unless-stopped
+
+  app:
+    environment:
+      # Caddy is the only process trusted to supply X-Forwarded-For.
+      # The compose network assigns Caddy a dynamic address; pin it with a
+      # static IP on a dedicated network, or leave TRUSTED_PROXY_IPS unset
+      # (rate limiting then keys on the proxy address) until pinning exists.
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
+      LOGIN_SESSION_ALLOWED_ORIGINS_JSON: ${LOGIN_SESSION_ALLOWED_ORIGINS_JSON:?LOGIN_SESSION_ALLOWED_ORIGINS_JSON is required for staging}
+
+volumes:
+  www-caddy-data:
+  www-caddy-config:

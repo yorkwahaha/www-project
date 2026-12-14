@@ -75,6 +75,24 @@ export type CurrentUserIdentity = {
   display_name: string;
 };
 
+export const ANONYMIZED_USER_DISPLAY_NAME = '已刪除的使用者';
+
+export type UserAccountExport = {
+  user_id: string;
+  display_name: string;
+  trust_level: TrustLevel;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  profile: UserProfile;
+};
+
+export type UserAccountDeletionResult = {
+  deleted: true;
+  anonymized: true;
+  user_id: string;
+};
+
 export type UpdateUserProfileInput = {
   birth_year_month: Date | null;
   residential_region: string | null;

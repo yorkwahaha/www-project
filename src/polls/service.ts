@@ -54,6 +54,8 @@ import type {
   UnpublishPollResult,
   UpdateUserProfileInput,
   UserProfile,
+  UserAccountExport,
+  UserAccountDeletionResult,
 } from './types.js';
 import { POLL_REPORT_REASON_CODES } from './types.js';
 import {
@@ -92,6 +94,8 @@ export type PollService = {
   getCurrentUserIdentity(userId: string): Promise<CurrentUserIdentity>;
   getUserProfile(userId: string): Promise<UserProfile>;
   updateUserProfile(userId: string, input: UpdateUserProfileInput): Promise<UserProfile>;
+  getUserAccountExport(userId: string): Promise<UserAccountExport>;
+  deleteUserAccount(userId: string): Promise<UserAccountDeletionResult>;
   deletePoll(pollId: string, creatorId: string): Promise<DeletePollResult>;
   cancelPoll(pollId: string, creatorId: string): Promise<CancelPollResult>;
   closePoll(pollId: string, creatorId: string): Promise<RevealPollResult>;
@@ -327,6 +331,36 @@ export function createPollService(
       return toUserProfile(updated);
     },
 
+    async getUserAccountExport(userId) {
+      const user = await repository.findUserById(userId);
+      if (!user || user.status !== 'active') {
+        throw new PollForbiddenError('Active user is required');
+      }
+      return {
+        user_id: user.id,
+        display_name: user.display_name,
+        trust_level: user.trust_level,
+        status: user.status,
+        created_at: user.created_at.toISOString(),
+        updated_at: user.updated_at.toISOString(),
+        profile: toUserProfile(user),
+      };
+    },
+
+    async deleteUserAccount(userId) {
+      // Idempotent: an already-anonymized suspended row re-anonymizes to the
+      // same state so retries (e.g. after a session-revoke failure) succeed.
+      const existing = await repository.findUserById(userId);
+      if (!existing) {
+        throw new PollForbiddenError('Active user is required');
+      }
+      const updated = await repository.anonymizeAndSuspendUser(userId, now());
+      if (!updated) {
+        throw new PollForbiddenError('Active user is required');
+      }
+      return { deleted: true, anonymized: true, user_id: userId };
+    },
+
     async deletePoll(pollId, creatorId) {
       const existing = await repository.findPollById(pollId);
       if (!existing || existing.status === 'deleted') {
@@ -490,6 +524,10 @@ export function createPollService(
       const poll = await repository.findPollById(pollId);
       if (!poll) {
         throw new PollNotFoundError();
+      }
+      const user = await repository.findUserById(userId);
+      if (!user || user.status !== 'active') {
+        throw new PollForbiddenError('Active user is required');
       }
       try {
         await repository.recordQualityFeedback({

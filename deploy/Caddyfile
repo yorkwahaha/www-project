@@ -1,0 +1,18 @@
+# Staging reverse proxy (Caddy). Replace the values through the environment
+# in docker-compose.staging.yml; do not commit real domains/cert emails
+# beyond placeholder defaults.
+{
+	email {$CADDY_EMAIL:ops@example.invalid}
+}
+
+{$WWW_DOMAIN:staging.example.invalid} {
+	encode zstd gzip
+	header {
+		-Server
+	}
+	reverse_proxy app:3000
+	log {
+		output stdout
+		format console
+	}
+}

@@ -72,6 +72,50 @@ export function createInMemoryUserSessionRepository(): InMemoryUserSessionReposi
       session.revoked_at = revokedAt;
       return true;
     },
+
+    async listActiveSessionsByUser(userId, now, limit = 20) {
+      const boundedLimit = Math.min(Math.max(Math.floor(limit) || 20, 1), 100);
+      return [...sessions.values()]
+        .filter(
+          (session) =>
+            session.user_id === userId &&
+            session.revoked_at === null &&
+            session.expires_at.getTime() > now.getTime(),
+        )
+        .sort((a, b) => b.created_at.getTime() - a.created_at.getTime())
+        .slice(0, boundedLimit)
+        .map((session) => ({
+          session_id: session.session_id,
+          user_id: session.user_id,
+          created_at: session.created_at,
+          expires_at: session.expires_at,
+          last_used_at: session.last_used_at,
+        }));
+    },
+
+    async revokeSessionForUser(sessionId, userId, revokedAt) {
+      const session = findSessionById(sessions, sessionId);
+      if (!session || session.user_id !== userId || session.revoked_at !== null) {
+        return false;
+      }
+      session.revoked_at = revokedAt;
+      return true;
+    },
+
+    async revokeAllUserSessions(userId, revokedAt, exceptSessionId = null) {
+      let count = 0;
+      for (const session of sessions.values()) {
+        if (
+          session.user_id === userId &&
+          session.revoked_at === null &&
+          session.session_id !== exceptSessionId
+        ) {
+          session.revoked_at = revokedAt;
+          count += 1;
+        }
+      }
+      return count;
+    },
   };
 }
 

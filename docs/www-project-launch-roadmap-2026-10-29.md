@@ -2,6 +2,16 @@
 
 日期：2026-10-29。版本：R2（三人已簽認方向與門檻；第四人待簽認）。
 
+## 接手第十批（2026-12-14）｜盤點第 2–4 刀：session 中心、營運硬化、staging 骨架
+
+使用者選定先做盤點五刀中的 2–4（第 1 刀正式票儲存與 D-vote-1～5 維持停收待裁定）。
+已完成：session 中心/匯出/匿名化刪除/管理員動態撤銷（migration 020）、request log 與 metrics、
+scheduler `--watch` 常駐、備份 checksum/offsite/verify、CI docker build、staging overlay 與 runbook 骨架。
+未完成且不得宣稱完成：OIDC/passkey/Email 選型、真 staging 主機與 TLS、push 遠端 CI、offsite 同步目標。
+明細見 [硬化紀錄](./auth-session-center-and-ops-hardening-v1.md)、[staging runbook](./staging-deployment-runbook-v1.md)，
+驗證數字（645 檔/3,248 測試、PG 119）見 [takeover handoff](./takeover-handoff-v1.md) 第十批。
+整體仍為 **LOCAL_ONLY / RELEASE_NO_GO**，`submissionsPaused: true` 不變。
+
 ## 接手批四（2026-12-14）｜正式票決策包已備，待裁定 D-vote-1～5
 
 [正式票決策包 v1](./vote-storage-decision-packet-v1.md)：證據、讀者清單、候選比較、接受門檻與編號決策。未獲裁定前維持 R5 停收。接手進度總表見 [takeover-handoff-v1](./takeover-handoff-v1.md)。

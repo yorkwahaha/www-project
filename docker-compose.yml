@@ -46,13 +46,32 @@ services:
 
   scheduler:
     build: .
-    profiles: ['scheduler']
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-www}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-www_project}
-    command: ['node', 'dist/lifecycle-scheduler.js', '--limit', '100']
+    restart: unless-stopped
+    command: ['node', 'dist/lifecycle-scheduler.js', '--watch', '--limit', '100', '--interval-ms', '60000']
+
+  backup:
+    build: .
+    profiles: ['backup']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-www}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-www_project}
+      WWW_BACKUP_DIR: /backups
+      WWW_BACKUP_OFFSITE_DIR: /backups-offsite
+      WWW_BACKUP_RETENTION_DAYS: ${WWW_BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - www-backups:/backups
+      - www-backups-offsite:/backups-offsite
+    restart: unless-stopped
+    command: ['sh', '-c', "while true; do node scripts/backup-pg.mjs || echo 'backup-pg: run failed'; sleep $${BACKUP_INTERVAL_SECONDS:-86400}; done"]
 
 volumes:
   www-pgdata:
+  www-backups:
+  www-backups-offsite:

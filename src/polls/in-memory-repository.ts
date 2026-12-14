@@ -325,6 +325,7 @@ export function createInMemoryPollRepository(): InMemoryPollRepository {
       return [...polls.values()]
         .filter((poll) => isPublicFeedEligible(poll))
         .filter((poll) => matchesFeedQuery(poll, params.query))
+        .filter((poll) => matchesFeedCategory(poll, params.category))
         .filter((poll) => (
           !params.cursor || isPublicFeedRowAfterCursor(poll, params.cursor)
         ))
@@ -346,6 +347,7 @@ export function createInMemoryPollRepository(): InMemoryPollRepository {
       return [...polls.values()]
         .filter((poll) => isPublicHomeFeedEligible(poll))
         .filter((poll) => matchesFeedQuery(poll, params.query))
+        .filter((poll) => matchesFeedCategory(poll, params.category))
         .filter((poll) => (
           !params.cursor || isPublicFeedRowAfterCursor(poll, params.cursor)
         ))
@@ -1022,6 +1024,13 @@ function updatePoll(
   const updated = { ...poll, ...updates, updated_at: new Date() };
   polls.set(poll.id, updated);
   return updated;
+}
+
+function matchesFeedCategory(poll: PollRow, category: string | undefined): boolean {
+  if (!category) {
+    return true;
+  }
+  return poll.category.trim().toLowerCase() === category;
 }
 
 function matchesFeedQuery(poll: PollRow, query: string | undefined): boolean {

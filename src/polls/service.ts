@@ -59,6 +59,7 @@ import { POLL_REPORT_REASON_CODES } from './types.js';
 import {
   decodeFeedCursor,
   encodeFeedCursor,
+  parseFeedCategory,
   parseFeedLimit,
   parseFeedQuery,
 } from './feed-cursor.js';
@@ -209,7 +210,8 @@ export function createPollService(
       const limit = parseFeedLimit(query.limit);
       const cursor = query.cursor === undefined ? undefined : decodeFeedCursor(query.cursor);
       const searchQuery = parseFeedQuery(query.q);
-      const rows = await repository.listPublicFeedPolls({ limit, cursor, query: searchQuery });
+      const category = parseFeedCategory(query.category);
+      const rows = await repository.listPublicFeedPolls({ limit, cursor, query: searchQuery, category });
       const hasMore = rows.length > limit;
       const pageRows = hasMore ? rows.slice(0, limit) : rows;
       const lastRow = pageRows.at(-1);
@@ -239,7 +241,8 @@ export function createPollService(
         query.cursor === undefined ? undefined : decodeFeedCursor(query.cursor);
       const now = new Date();
       const searchQuery = parseFeedQuery(query.q);
-      const rows = await repository.listPublicHomeFeedPolls({ limit, cursor, query: searchQuery });
+      const category = parseFeedCategory(query.category);
+      const rows = await repository.listPublicHomeFeedPolls({ limit, cursor, query: searchQuery, category });
       const hasMore = rows.length > limit;
       const pageRows = hasMore ? rows.slice(0, limit) : rows;
       const lastRow = pageRows.at(-1);

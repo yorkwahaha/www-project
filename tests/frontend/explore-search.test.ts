@@ -23,6 +23,15 @@ describe('explore search frontend', () => {
 
     const blank = explore.buildExploreFeedRequestUrl({ query: '   ' }).toString();
     expect(blank).not.toContain('q=');
+
+    const categorized = explore
+      .buildExploreFeedRequestUrl({ category: 'life', query: 'bus' })
+      .toString();
+    expect(categorized).toContain('category=life');
+    expect(categorized).toContain('q=bus');
+
+    const noCategory = explore.buildExploreFeedRequestUrl({ category: '  ' }).toString();
+    expect(noCategory).not.toContain('category=');
   });
 
   it('passes q through fetchExploreFeedPage', async () => {

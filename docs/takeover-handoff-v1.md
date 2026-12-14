@@ -38,6 +38,13 @@
 - [x] Feed 搜尋 `?q=`（`2b0c05f`）
 - [x] Docker 補驗：F05 稽核/purge 實跑、PG integration 27 檔 117 通過、docker build＋app container smoke（health/ready/feed?q/admin 皆 200、vote 503 停收如設計；一次性容器已清理）
 
+## 第三批工作範圍（2026-12-14 續，使用者選定 A+B+C+D）
+
+- A. Feed category 篩選（`?category=`）＋ pg_trgm index migration（018），PG 實跑驗證。
+- B. Admin 建立校正申請 UI（一般＋停權兩路徑），補完建立→盲審→套用閉環。
+- C. 前端語法檢查腳本（零依賴 `node --check` 全 public JS）＋CI 步驟。
+- D. 備份腳本（pg_dump custom＋保留清理，dry-run 參數），盡可能實跑驗證。
+
 ## 進度紀錄
 
 - [x] 工作樹分包提交（`2dce012` gitignore、`cab0ab1` R5 包；未 push）

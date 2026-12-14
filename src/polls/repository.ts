@@ -1287,6 +1287,11 @@ async function listPublicFeedPolls(
     );
   }
 
+  if (params.category) {
+    values.push(params.category);
+    conditions.push(`lower(category) = $${values.length}`);
+  }
+
   values.push(params.limit + 1);
   const result = await pool.query<PublicFeedPollRow>(
     `SELECT id, title, category, status, published_at
@@ -1335,6 +1340,11 @@ async function listPublicHomeFeedPolls(
     conditions.push(
       `(title ILIKE $${values.length} ESCAPE '\\' OR description ILIKE $${values.length} ESCAPE '\\')`,
     );
+  }
+
+  if (params.category) {
+    values.push(params.category);
+    conditions.push(`lower(category) = $${values.length}`);
   }
 
   values.push(params.limit + 1);

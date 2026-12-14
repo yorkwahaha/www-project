@@ -378,6 +378,7 @@ export type PublicFeedQuery = {
   limit?: number | string;
   cursor?: string;
   q?: string;
+  category?: string;
 };
 
 export type ListPublicFeedPollsParams = {
@@ -387,6 +388,7 @@ export type ListPublicFeedPollsParams = {
     pollId: string;
   };
   query?: string;
+  category?: string;
 };
 
 export type PublicFeedResult = {

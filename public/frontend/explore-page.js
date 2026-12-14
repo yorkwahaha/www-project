@@ -113,6 +113,7 @@ export function buildExploreFeedRequestUrl({
   limit = EXPLORE_FEED_DEFAULT_LIMIT,
   cursor = null,
   query = '',
+  category = '',
 } = {}) {
   const url = new URL(EXPLORE_FEED_PATH, origin);
   url.searchParams.set('limit', String(limit));
@@ -123,6 +124,10 @@ export function buildExploreFeedRequestUrl({
   if (trimmedQuery) {
     url.searchParams.set('q', trimmedQuery);
   }
+  const trimmedCategory = String(category ?? '').trim();
+  if (trimmedCategory) {
+    url.searchParams.set('category', trimmedCategory);
+  }
   return url;
 }
 
@@ -132,9 +137,10 @@ export async function fetchExploreFeedPage({
   limit = EXPLORE_FEED_DEFAULT_LIMIT,
   cursor = null,
   query = '',
+  category = '',
 } = {}) {
   const response = await fetchImpl(
-    buildExploreFeedRequestUrl({ origin, limit, cursor, query }).toString(),
+    buildExploreFeedRequestUrl({ origin, limit, cursor, query, category }).toString(),
     {
       method: 'GET',
       credentials: 'omit',
@@ -289,6 +295,7 @@ function mountExplorePage(documentObject, windowObject = globalThis) {
   let nextCursor = null;
   let loading = false;
   let activeQuery = '';
+  let activeCategory = '';
 
   const announce = (message) => {
     statusRegion.textContent = message;
@@ -356,6 +363,7 @@ function mountExplorePage(documentObject, windowObject = globalThis) {
         origin: windowObject.location.origin,
         cursor: reset ? null : nextCursor,
         query: activeQuery,
+        category: activeCategory,
       });
       appendPolls(body.polls);
       nextCursor = body.next_cursor;
@@ -389,6 +397,12 @@ function mountExplorePage(documentObject, windowObject = globalThis) {
   searchForm?.addEventListener('submit', (event) => {
     event.preventDefault();
     activeQuery = String(searchInput?.value ?? '').trim();
+    void loadPage({ reset: true });
+  });
+
+  const categorySelect = documentObject.getElementById('explore-category-select');
+  categorySelect?.addEventListener('change', () => {
+    activeCategory = String(categorySelect.value ?? '').trim();
     void loadPage({ reset: true });
   });
 

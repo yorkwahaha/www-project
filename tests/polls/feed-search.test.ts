@@ -12,13 +12,14 @@ async function createPoll(
   title: string,
   description: string,
   publishedAt: string,
+  category = 'general',
 ) {
   const created = await service.createPoll(
     {
       creatorId,
       title,
       description,
-      category: 'general',
+      category,
       options: ['Option A', 'Option B'],
       eligibleRuleId: null,
       closesAt: new Date(Date.now() + 86_400_000),
@@ -34,7 +35,7 @@ async function seedService() {
   const service = createPollService(repository);
   const apple = await createPoll(service, 'Favorite Apple Pie', 'Baking at home', '2026-01-01');
   const banana = await createPoll(service, 'Lunch Menu', 'contains APPLE slices', '2026-02-01');
-  const other = await createPoll(service, 'Transit Survey', 'bus routes', '2026-03-01');
+  const other = await createPoll(service, 'Transit Survey', 'bus routes', '2026-03-01', 'Life');
   repository.polls.get(apple)!.published_at = new Date('2026-01-01T00:00:00.000Z');
   repository.polls.get(banana)!.published_at = new Date('2026-02-01T00:00:00.000Z');
   repository.polls.get(other)!.published_at = new Date('2026-03-01T00:00:00.000Z');
@@ -66,6 +67,19 @@ describe('feed search (q)', () => {
     const home = await service.getHomeFeed({ q: 'apple' });
 
     expect(home.items.map((item) => item.poll_id)).toEqual([banana, apple]);
+  });
+
+  it('filters by category case-insensitively and combines with q', async () => {
+    const { service, apple, banana, other } = await seedService();
+
+    const lifeOnly = await service.getPublicFeed({ category: 'life' });
+    expect(lifeOnly.polls.map((poll) => poll.poll_id)).toEqual([other]);
+
+    const combined = await service.getPublicFeed({ q: 'apple', category: 'GENERAL' });
+    expect(combined.polls.map((poll) => poll.poll_id)).toEqual([banana, apple]);
+
+    const homeLife = await service.getHomeFeed({ category: 'LiFe' });
+    expect(homeLife.items.map((item) => item.poll_id)).toEqual([other]);
   });
 
   it('rejects overlong queries', async () => {

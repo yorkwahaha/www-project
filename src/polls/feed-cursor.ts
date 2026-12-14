@@ -45,6 +45,24 @@ export function parseFeedQuery(value: string | undefined): string | undefined {
   return trimmed;
 }
 
+/**
+ * Normalizes the optional feed category filter. Categories are compared
+ * case-insensitively; the filter is direction-neutral metadata only.
+ */
+export function parseFeedCategory(value: string | undefined): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+  if (trimmed.length > FEED_MAX_QUERY_LENGTH) {
+    throw new InvalidFeedQueryError('Feed category must be at most 100 characters');
+  }
+  return trimmed.toLowerCase();
+}
+
 export function encodeFeedCursor(publishedAt: Date, pollId: string): string {
   const payload = JSON.stringify({
     p: publishedAt.toISOString(),

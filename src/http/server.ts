@@ -1214,7 +1214,7 @@ async function sendPublicFile(
   res.end(body);
 }
 
-const FEED_QUERY_PARAM_ALLOWLIST = new Set(['limit', 'cursor', 'q']);
+const FEED_QUERY_PARAM_ALLOWLIST = new Set(['limit', 'cursor', 'q', 'category']);
 
 function parsePublicFeedQuery(
   url: URL,
@@ -1233,11 +1233,13 @@ function parsePublicFeedQuery(
   const limit = url.searchParams.get('limit');
   const cursor = url.searchParams.get('cursor');
   const q = url.searchParams.get('q');
+  const category = url.searchParams.get('category');
   return {
     value: {
       ...(limit === null ? {} : { limit }),
       ...(cursor === null ? {} : { cursor }),
       ...(q === null ? {} : { q }),
+      ...(category === null ? {} : { category }),
     },
   };
 }

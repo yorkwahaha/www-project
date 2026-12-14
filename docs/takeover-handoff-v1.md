@@ -33,6 +33,11 @@
 
 仍不做：正式票重設計、生產身分選型、follow 通知（無管道決策）、RA production 開放（與停收政策連動）。
 
+第二批進度：
+- [x] Admin 校正決策寫入 UI（`5daeb93`）
+- [x] Feed 搜尋 `?q=`（`2b0c05f`）
+- [x] Docker 補驗：F05 稽核/purge 實跑、PG integration 27 檔 117 通過、docker build＋app container smoke（health/ready/feed?q/admin 皆 200、vote 503 停收如設計；一次性容器已清理）
+
 ## 進度紀錄
 
 - [x] 工作樹分包提交（`2dce012` gitignore、`cab0ab1` R5 包；未 push）
@@ -54,3 +59,5 @@
 - 2026-12-14 第二批 Feed 搜尋：`?q=` 標題/描述比對（上限 100 字、PG ILIKE escape、in-memory 同語意）、explore 頁搜尋列；定向 5 檔 27 測試通過，Phase 303 home-feed 契約不變。搜尋字不寫入任何 log/storage。
 - 2026-12-14 最終驗證：`npm run typecheck` exit 0、`npm run build` exit 0、`npm run migrate:check` exit 0（17 檔）、`npm test` **633 檔 3,181 通過、0 跳過**（接手時 631 檔 3,172 通過 / 14 跳過）。PG integration 與 docker build 因 Docker daemon 未啟動未實跑。
 - 本批 commits（未 push）：`2dce012` gitignore、`cab0ab1` R5 包、`4163223` skipped 清理、`302c52c` Spread Score、`95d9fef` 營運腳本、`d9ee0ae` 部署骨架、`03ac032` Admin 頁，及本交接更新。
+- 2026-12-14 第二批驗證：Docker（postgres:17-alpine disposable @55439）實跑 migrate 001–017、F05 稽核 0 findings、purge dry-run/apply 對合成過期 session 計數與刪除正確；`test:integration` 27 檔 117 通過；`docker build` 成功，production 容器 smoke 中 health/ready、`GET /polls/feed?q=`、`/admin` 皆 200，正式票維持 503。最終 `npm test` **635 檔 3,192 通過、0 跳過**。CI workflow 待首次 push 驗證（未 push）。
+- 第二批 commits（未 push）：`5daeb93` Admin 決策 UI、`2b0c05f` Feed 搜尋，及本交接更新。

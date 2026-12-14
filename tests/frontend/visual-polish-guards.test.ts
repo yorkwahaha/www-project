@@ -32,6 +32,14 @@ describe('visual polish guards', () => {
     expect(css).toContain('--mvp-sky-text: #1d5f8f');
     // Locked uses the butter/amber family via banner tokens.
     expect(css).toContain('color: var(--mvp-banner-text)');
+    // Light-mode small text tokens meet WCAG AA (>=4.5:1 measured).
+    expect(css).toContain('--mvp-muted: #4f6d7d');
+    expect(css).toContain('--mvp-danger: #bc3a22');
+    // Collecting badge carries a pulsing dot (second channel besides color).
+    expect(css).toContain('.mvp-badge-collecting::before');
+    expect(css).toContain('@keyframes mvp-badge-pulse');
+    // Home card backgrounds stay neutral; badge color carries the signal.
+    expect(css).toContain('.home-swipe-card:not(.home-swipe-card--skeleton)');
     // Category dots keyed off the card data-category attribute.
     expect(css).toContain("[data-category='general']");
     expect(css).toContain("[data-category='life']");

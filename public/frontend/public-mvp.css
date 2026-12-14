@@ -8,7 +8,7 @@
   --mvp-surface: #fffdf7;
   --mvp-surface-elevated: #ffffff;
   --mvp-text: #264653;
-  --mvp-muted: #6b8794;
+  --mvp-muted: #4f6d7d;
   --mvp-accent: #0f766e;
   --mvp-accent-hover: #115e59;
   --mvp-accent-soft: #d7f2ec;
@@ -26,7 +26,7 @@
   --mvp-success-border: #9adbb5;
   --mvp-error-bg: #ffe4dc;
   --mvp-error-border: #ffb4a2;
-  --mvp-danger: #d84f35;
+  --mvp-danger: #bc3a22;
   --mvp-notice-bg: #fdf0d0;
   --mvp-notice-border: #e9b44c;
   --mvp-banner-text: #8a5a10;
@@ -4607,6 +4607,38 @@ body.mvp-body {
 .mvp-poll-card h3 {
   font-size: 1.18rem;
   line-height: 1.35;
+}
+
+/* Recognizability: the collecting badge pulses (still open for votes);
+ * home card backgrounds stay neutral so badge color carries the signal. */
+.mvp-badge-collecting::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 0.35rem;
+  animation: mvp-badge-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes mvp-badge-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mvp-badge-collecting::before {
+    animation: none;
+  }
+}
+
+.home-swipe-card:not(.home-swipe-card--skeleton) {
+  background: var(--mvp-surface-elevated);
 }
 
 /* Category dots: general=mint, life=butter, workplace=sky, other=lavender. */

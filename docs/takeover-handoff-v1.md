@@ -47,6 +47,8 @@
 
 第三批進度：
 - [x] A. Feed category 篩選＋pg_trgm index（`28c2088`；migration 018 已在 PG 實跑，rollback = DROP INDEX 三條）
+- [x] E. 正式票決策包（`docs/vote-storage-decision-packet-v1.md`，待裁定 D-vote-1～5）
+- [x] 高敏感度護欄：正規化阻擋＋Final Review 宣告（`4818428`，migration 019）
 
 ## 第四批工作範圍（2026-12-14 續）
 

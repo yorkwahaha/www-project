@@ -191,3 +191,13 @@ typecheck、migrate:check（20）、check:frontend（41）exit 0；docker build 
 - Demo 身分標頭退場：`X-User-Id` 注入（vote/jury/report/quality-feedback）與種子 voter id（`resolvePublicMvpUserId`）全刪，
   瀏覽器身分一律走 same-origin session；`demo:public:local` 改 production 模式＋ephemeral 憑證並印出操作流程。
 - 保留至 14D：ui_state 預覽系統、demo nav switch、`parseLiveApiMode` 相容匯出、結果頁 demo intro 常數。
+
+## 第十四批 14D（2026-12-15 續）：ui_state 與 demo nav 退場
+
+- `ui_state` 預覽系統退場：mock 狀態解析/假 payload/終態 mock/橫幅/預覽連結全刪，
+  vote/result/create 頁只渲染真實 API payload；`public-mvp-demo.js` 整檔刪除（server asset 註冊同步移除）。
+- Demo nav switch 退場：`?nav=` 與 `data-nav="logged-in-mock"` 不再切換導覽模式，
+  header 一律以真實登入狀態讀取結果為準；各頁靜態 switch 段落移除；
+  `isPublicDemoChromeAllowed` 已刪（`isLocalDemoHostname` 保留給本機 creator bootstrap）。
+- 驗證：`npm test` **648 檔 3,243 通過**；E2E **2 passed**；typecheck、check:frontend（40 檔）exit 0；
+  遠端 CI 全綠（run 49340365700）。雙模收斂至此完成。

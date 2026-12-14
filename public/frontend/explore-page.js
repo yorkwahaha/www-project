@@ -170,6 +170,7 @@ export function renderExplorePollCard(documentObject, poll) {
   const article = documentObject.createElement('article');
   article.className = PUBLIC_POLL_CARD_CLASS;
   article.dataset.pollId = poll.poll_id;
+  article.dataset.category = String(poll.category ?? '').trim().toLowerCase();
 
   article.append(buildPublicPollCardTitle(documentObject, poll.title));
 

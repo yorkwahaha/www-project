@@ -14,6 +14,9 @@
   --mvp-accent-soft: #d7f2ec;
   --mvp-sky: #2b7fb8;
   --mvp-sky-soft: #def0ff;
+  --mvp-sky-text: #1d5f8f;
+  --mvp-sky-border: #a8cfee;
+  --mvp-muted-bg: #e9edf2;
   --mvp-amber: #e9b44c;
   --mvp-amber-soft: #fdf0d0;
   --mvp-coral: #ff8a75;
@@ -67,6 +70,9 @@
     --mvp-accent-soft: #173f3a;
     --mvp-sky: #8fc3f2;
     --mvp-sky-soft: #1f3a55;
+    --mvp-sky-text: #a9d4ff;
+    --mvp-sky-border: #33526e;
+    --mvp-muted-bg: #2a3644;
     --mvp-amber: #f2c96b;
     --mvp-amber-soft: #3d3018;
     --mvp-coral: #ff9d8d;
@@ -1398,26 +1404,28 @@ button:disabled {
   border: 1px solid transparent;
 }
 
+/* Status colors: collecting=mint, revealed=sky, locked=butter,
+ * ended=muted slate, cancelled=coral (danger below). */
 .mvp-badge-collecting {
   background: var(--mvp-accent-soft);
   color: var(--mvp-accent);
-  border-color: #c5e5de;
+  border-color: var(--mvp-success-border);
 }
 
 .mvp-badge-revealed {
-  background: #edf7f2;
-  color: #2a6b55;
-  border-color: #b8dccf;
+  background: var(--mvp-sky-soft);
+  color: var(--mvp-sky-text);
+  border-color: var(--mvp-sky-border);
 }
 
 .mvp-badge-locked {
   background: var(--mvp-amber-soft);
-  color: #7a4e12;
-  border-color: #e8c89a;
+  color: var(--mvp-banner-text);
+  border-color: var(--mvp-banner-border);
 }
 
 .mvp-badge-muted {
-  background: #f0ede6;
+  background: var(--mvp-muted-bg);
   color: var(--mvp-muted);
   border-color: var(--mvp-border);
 }
@@ -4599,6 +4607,34 @@ body.mvp-body {
 .mvp-poll-card h3 {
   font-size: 1.18rem;
   line-height: 1.35;
+}
+
+/* Category dots: general=mint, life=butter, workplace=sky, other=lavender. */
+.mvp-poll-card-meta::before,
+.home-swipe-card-meta::before {
+  content: '';
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background: #b3a6e8;
+  vertical-align: baseline;
+}
+
+[data-category='general'] .mvp-poll-card-meta::before,
+[data-category='general'] .home-swipe-card-meta::before {
+  background: #12b5a0;
+}
+
+[data-category='life'] .mvp-poll-card-meta::before,
+[data-category='life'] .home-swipe-card-meta::before {
+  background: #e9b44c;
+}
+
+[data-category='workplace'] .mvp-poll-card-meta::before,
+[data-category='workplace'] .home-swipe-card-meta::before {
+  background: #5aa9e6;
 }
 
 .mvp-tabbar {

@@ -257,6 +257,7 @@ export function renderHomeSwipeCard(documentObject, item) {
   article.className = HOME_SWIPE_CARD_CLASS;
   article.dataset.pollId = item.poll_id;
   article.dataset.state = 'collecting';
+  article.dataset.category = String(item.category ?? '').trim().toLowerCase();
 
   const top = documentObject.createElement('div');
   top.className = 'home-swipe-card-top';
@@ -316,6 +317,7 @@ export function renderHomeRevealedCard(documentObject, item) {
   article.className = `${HOME_SWIPE_CARD_CLASS} home-swipe-card--revealed`;
   article.dataset.pollId = item.poll_id;
   article.dataset.state = 'revealed';
+  article.dataset.category = String(item.category ?? '').trim().toLowerCase();
 
   const top = documentObject.createElement('div');
   top.className = 'home-swipe-card-top';

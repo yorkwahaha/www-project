@@ -19,6 +19,25 @@ describe('visual polish guards', () => {
     expect(css).toContain('--mvp-text: #eef6fb');
   });
 
+  it('colors badges by poll status and dots by category', async () => {
+    const css = await readFile(
+      join(process.cwd(), 'public/frontend/public-mvp.css'),
+      'utf8',
+    );
+
+    // Revealed uses the sky family so it is distinct from collecting mint.
+    expect(css).toContain('.mvp-badge-revealed');
+    expect(css).toContain('background: var(--mvp-sky-soft)');
+    expect(css).toContain('color: var(--mvp-sky-text)');
+    expect(css).toContain('--mvp-sky-text: #1d5f8f');
+    // Locked uses the butter/amber family via banner tokens.
+    expect(css).toContain('color: var(--mvp-banner-text)');
+    // Category dots keyed off the card data-category attribute.
+    expect(css).toContain("[data-category='general']");
+    expect(css).toContain("[data-category='life']");
+    expect(css).toContain("[data-category='workplace']");
+  });
+
   it('styles the explore search row and admin forms instead of browser defaults', async () => {
     const css = await readFile(
       join(process.cwd(), 'public/frontend/public-mvp.css'),

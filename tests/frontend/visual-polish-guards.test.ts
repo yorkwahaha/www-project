@@ -15,8 +15,8 @@ describe('visual polish guards', () => {
 
     expect(css).toContain('@media (prefers-color-scheme: dark)');
     expect(css).toContain('color-scheme: dark');
-    expect(css).toContain('--mvp-bg: #131816');
-    expect(css).toContain('--mvp-text: #e8f0ec');
+    expect(css).toContain('--mvp-bg: #14202b');
+    expect(css).toContain('--mvp-text: #eef6fb');
   });
 
   it('styles the explore search row and admin forms instead of browser defaults', async () => {

@@ -72,6 +72,7 @@
 - [x] 暗色模式：`prefers-color-scheme: dark` token 覆寫（puppeteer 真裝置模擬驗證明暗兩版）
 - [x] Favicon：`public/favicon.svg`＋14 頁 link＋路由；搜尋鈕 inline SVG icon
 - [x] 375px 溢位巡檢：量測確認無溢位元素（先前 `--window-size` 截圖裁切為最小寬度假象，已用真模擬釐清）；430px 以下 actions 獨佔一行
+- [x] 第七批馬卡龍色系：霧藍底＋薄荷主色＋晴空藍＋奶油黃＋珊瑚（明暗 token 同步），主按鈕/FAB 改薄荷→晴空藍漸層，favicon 同步漸層；puppeteer 375 明暗＋首頁目視通過，`npm test` 641 檔 3,214 通過
 - [x] 第六批：底部 tab 列（見 `6611ccf`；橫幅停用、demo 列隱藏、lead 精簡、FAQ 新增隱私問答、窄欄 feed＋漸層 pill；17 個文案 guard 隨改版更新）
 
 ## 第四批工作範圍（2026-12-14 續）

@@ -92,7 +92,7 @@ describe('mobile app shell', () => {
     expect(css).toContain('.mvp-tabbar {');
     expect(css).toContain('@media (max-width: 719px)');
     expect(css).toContain('.mvp-demo-nav-switch');
-    expect(css).toContain('linear-gradient(135deg, #17b3a2, #2f766d)');
+    expect(css).toContain('linear-gradient(135deg, #0d9488, #2b7fb8)');
   });
 
   it('keeps page leads to one short line', async () => {

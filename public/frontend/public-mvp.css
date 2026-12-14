@@ -1,28 +1,34 @@
 /* WWW Project — public MVP shared presentation
- * Phase 42A: warm off-white + teal primary + amber accent (static visual pass). */
+ * Macaron palette (batch 7): pale blue-mint base, mint primary, sky blue,
+ * butter yellow and coral accents. Deep tints of the same hues carry text
+ * contrast on pastel surfaces. */
 
 :root {
-  --mvp-bg: #f7f4ec;
-  --mvp-surface: #fffdf8;
+  --mvp-bg: #eef6f7;
+  --mvp-surface: #fffdf7;
   --mvp-surface-elevated: #ffffff;
-  --mvp-text: #213331;
-  --mvp-muted: #66736f;
-  --mvp-accent: #2f766d;
-  --mvp-accent-hover: #265e57;
-  --mvp-accent-soft: #e3f2ee;
-  --mvp-amber: #d99445;
-  --mvp-amber-soft: #fff0d8;
-  --mvp-border: #e3ded2;
-  --mvp-success-bg: #e3f2ee;
-  --mvp-success-border: #9fc9bf;
-  --mvp-error-bg: #f7e4e0;
-  --mvp-error-border: #e0b5ae;
-  --mvp-danger: #b95b54;
-  --mvp-notice-bg: #fff0d8;
-  --mvp-notice-border: #d99445;
-  --mvp-banner-text: #7a4e12;
-  --mvp-banner-strong: #5a3810;
-  --mvp-banner-border: #e8c89a;
+  --mvp-text: #264653;
+  --mvp-muted: #6b8794;
+  --mvp-accent: #0f766e;
+  --mvp-accent-hover: #115e59;
+  --mvp-accent-soft: #d7f2ec;
+  --mvp-sky: #2b7fb8;
+  --mvp-sky-soft: #def0ff;
+  --mvp-amber: #e9b44c;
+  --mvp-amber-soft: #fdf0d0;
+  --mvp-coral: #ff8a75;
+  --mvp-coral-soft: #ffe4dc;
+  --mvp-border: #d9e6e4;
+  --mvp-success-bg: #d9f4e3;
+  --mvp-success-border: #9adbb5;
+  --mvp-error-bg: #ffe4dc;
+  --mvp-error-border: #ffb4a2;
+  --mvp-danger: #d84f35;
+  --mvp-notice-bg: #fdf0d0;
+  --mvp-notice-border: #e9b44c;
+  --mvp-banner-text: #8a5a10;
+  --mvp-banner-strong: #6f4708;
+  --mvp-banner-border: #eccf8f;
   --mvp-max-width: 42rem;
   --mvp-layout-width: 68rem;
   --mvp-radius: 0.625rem;
@@ -51,27 +57,31 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --mvp-bg: #131816;
-    --mvp-surface: #1c2422;
-    --mvp-surface-elevated: #232d2a;
-    --mvp-text: #e8f0ec;
-    --mvp-muted: #9fb3ac;
-    --mvp-accent: #5cb8aa;
-    --mvp-accent-hover: #7cc9bc;
-    --mvp-accent-soft: #223b36;
-    --mvp-amber: #e3aa5f;
-    --mvp-amber-soft: #3d2f1c;
-    --mvp-border: #3a4742;
-    --mvp-success-bg: #223b36;
-    --mvp-success-border: #3f6b61;
-    --mvp-error-bg: #3d2622;
-    --mvp-error-border: #7a4a42;
-    --mvp-danger: #e08a80;
-    --mvp-notice-bg: #3d2f1c;
-    --mvp-notice-border: #b07f3e;
-    --mvp-banner-text: #f0c98a;
-    --mvp-banner-strong: #ffd9a0;
-    --mvp-banner-border: #b07f3e;
+    --mvp-bg: #14202b;
+    --mvp-surface: #1d2e3d;
+    --mvp-surface-elevated: #24394e;
+    --mvp-text: #eef6fb;
+    --mvp-muted: #a9c2d4;
+    --mvp-accent: #63d8c8;
+    --mvp-accent-hover: #8fe8da;
+    --mvp-accent-soft: #173f3a;
+    --mvp-sky: #8fc3f2;
+    --mvp-sky-soft: #1f3a55;
+    --mvp-amber: #f2c96b;
+    --mvp-amber-soft: #3d3018;
+    --mvp-coral: #ff9d8d;
+    --mvp-coral-soft: #412822;
+    --mvp-border: #33505f;
+    --mvp-success-bg: #173f2e;
+    --mvp-success-border: #2e6b4f;
+    --mvp-error-bg: #402a26;
+    --mvp-error-border: #8a5a4d;
+    --mvp-danger: #ffa08f;
+    --mvp-notice-bg: #3d3018;
+    --mvp-notice-border: #b98f3e;
+    --mvp-banner-text: #f6d488;
+    --mvp-banner-strong: #ffe3a3;
+    --mvp-banner-border: #b98f3e;
     --mvp-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
     --mvp-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.4);
   }
@@ -4561,7 +4571,7 @@ body.mvp-body {
 }
 
 .mvp-btn-primary {
-  background: linear-gradient(135deg, #17b3a2, #2f766d);
+  background: linear-gradient(135deg, #0d9488, #2b7fb8);
   border-color: transparent;
   border-radius: 999px;
   color: #ffffff;
@@ -4655,7 +4665,7 @@ body.mvp-body {
     padding: 0.72rem;
     border-radius: 50%;
     color: #ffffff;
-    background: linear-gradient(135deg, #17b3a2, #2f766d);
+    background: linear-gradient(135deg, #0d9488, #2b7fb8);
     box-shadow: 0 8px 20px rgba(47, 118, 109, 0.4);
   }
 

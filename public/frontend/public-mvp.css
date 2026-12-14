@@ -20,6 +20,9 @@
   --mvp-danger: #b95b54;
   --mvp-notice-bg: #fff0d8;
   --mvp-notice-border: #d99445;
+  --mvp-banner-text: #7a4e12;
+  --mvp-banner-strong: #5a3810;
+  --mvp-banner-border: #e8c89a;
   --mvp-max-width: 42rem;
   --mvp-layout-width: 68rem;
   --mvp-radius: 0.625rem;
@@ -42,6 +45,36 @@
   --mvp-grid-gap: 0.85rem;
   --mvp-grid-gap-md: 1rem;
   --mvp-grid-gap-lg: 1.15rem;
+}
+
+/* Dark mode: token overrides only; all components consume the tokens. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --mvp-bg: #131816;
+    --mvp-surface: #1c2422;
+    --mvp-surface-elevated: #232d2a;
+    --mvp-text: #e8f0ec;
+    --mvp-muted: #9fb3ac;
+    --mvp-accent: #5cb8aa;
+    --mvp-accent-hover: #7cc9bc;
+    --mvp-accent-soft: #223b36;
+    --mvp-amber: #e3aa5f;
+    --mvp-amber-soft: #3d2f1c;
+    --mvp-border: #3a4742;
+    --mvp-success-bg: #223b36;
+    --mvp-success-border: #3f6b61;
+    --mvp-error-bg: #3d2622;
+    --mvp-error-border: #7a4a42;
+    --mvp-danger: #e08a80;
+    --mvp-notice-bg: #3d2f1c;
+    --mvp-notice-border: #b07f3e;
+    --mvp-banner-text: #f0c98a;
+    --mvp-banner-strong: #ffd9a0;
+    --mvp-banner-border: #b07f3e;
+    --mvp-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --mvp-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.4);
+  }
 }
 
 *,
@@ -237,6 +270,64 @@ summary:focus-visible {
 .mvp-form textarea {
   resize: vertical;
   min-height: 5rem;
+}
+
+/* Explore search row: input grows, button keeps natural width. */
+.mvp-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+  margin-top: var(--mvp-space-section);
+}
+
+.mvp-search-form label {
+  flex: 1 1 14rem;
+  margin-top: 0;
+}
+
+.mvp-search-form button {
+  flex: 0 0 auto;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.mvp-icon {
+  flex: 0 0 auto;
+  vertical-align: -3px;
+}
+
+/* Admin console forms reuse .mvp-form fields; stack sections with rhythm. */
+#admin-token-form,
+#admin-create-form,
+#admin-decision-form {
+  margin-top: var(--mvp-space-section);
+  padding: var(--mvp-space-card);
+  border: 1px solid var(--mvp-border);
+  border-radius: var(--mvp-radius);
+  background: var(--mvp-surface);
+}
+
+#admin-review-panel {
+  margin-top: var(--mvp-space-section);
+  padding: var(--mvp-space-card);
+  border: 1px solid var(--mvp-border);
+  border-radius: var(--mvp-radius);
+  background: var(--mvp-surface);
+}
+
+#admin-review-panel button {
+  min-height: var(--mvp-tap-min);
+  padding: 0.5rem 1rem;
+  font: inherit;
+  color: var(--mvp-accent);
+  border: 1px solid var(--mvp-border);
+  border-radius: var(--mvp-radius);
+  background: var(--mvp-surface-elevated);
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 .mvp-form-hint {
@@ -823,6 +914,21 @@ button:disabled {
     padding: 1rem 0.85rem 2rem;
   }
 
+  .mvp-site-header-inner {
+    gap: 0.4rem 0.6rem;
+  }
+
+  .mvp-site-actions {
+    order: 2;
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+
+  .mvp-logo {
+    min-width: 0;
+  }
+
   .mvp-cta {
     display: flex;
     width: 100%;
@@ -1381,9 +1487,10 @@ button:disabled {
   padding: 0.55rem 0.75rem;
   border-radius: var(--mvp-radius-sm);
   background: var(--mvp-amber-soft);
-  border: 1px dashed #e8c89a;
+  border: 1px dashed var(--mvp-banner-border);
   font-size: 0.88rem;
-  color: #7a4e12;
+  color: var(--mvp-banner-text);
+  overflow-wrap: anywhere;
 }
 
 .mvp-auth-state-banner p {
@@ -1396,7 +1503,7 @@ button:disabled {
 
 .mvp-auth-state-banner-lead strong,
 .mvp-auth-state-banner-local strong {
-  color: #5a3810;
+  color: var(--mvp-banner-strong);
 }
 
 .mvp-auth-state-banner-nav {
@@ -1411,10 +1518,10 @@ button:disabled {
   margin: 0;
   padding: 0.55rem 0.75rem;
   border-radius: var(--mvp-radius-sm);
-  background: #f4f8fc;
-  border: 1px solid #c9d9ea;
+  background: var(--mvp-accent-soft);
+  border: 1px solid var(--mvp-border);
   font-size: 0.88rem;
-  color: #2f4a66;
+  color: var(--mvp-text);
 }
 
 .mvp-profile-completion-prompt-message {
@@ -1458,9 +1565,9 @@ button:disabled {
 }
 
 .mvp-auth-state-chip--guest {
-  background: #fff8ef;
-  border: 1px dashed #e8c89a;
-  color: #7a4e12;
+  background: var(--mvp-amber-soft);
+  border: 1px dashed var(--mvp-banner-border);
+  color: var(--mvp-banner-text);
 }
 
 .mvp-auth-state-chip--guest:hover {

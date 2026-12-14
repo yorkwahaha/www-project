@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>探索問卷｜What We Wonder</title>
     <link rel="stylesheet" href="/frontend/public-mvp.css">
   </head>
@@ -33,19 +34,24 @@
         </p>
       </header>
 
-      <form id="explore-search-form" role="search">
-        <label for="explore-search-input">搜尋問卷標題或描述</label>
-        <input id="explore-search-input" type="search" maxlength="100" autocomplete="off">
-        <button type="submit">搜尋</button>
-      </form>
+      <div class="mvp-form">
+        <form id="explore-search-form" class="mvp-search-form" role="search">
+          <label for="explore-search-input">搜尋問卷標題或描述</label>
+          <input id="explore-search-input" type="search" maxlength="100" autocomplete="off">
+          <button type="submit">
+            <svg class="mvp-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+            搜尋
+          </button>
+        </form>
 
-      <label for="explore-category-select">分類</label>
-      <select id="explore-category-select">
-        <option value="">全部分類</option>
-        <option value="general">一般</option>
-        <option value="life">生活</option>
-        <option value="workplace">職場</option>
-      </select>
+        <label for="explore-category-select">分類</label>
+        <select id="explore-category-select">
+          <option value="">全部分類</option>
+          <option value="general">一般</option>
+          <option value="life">生活</option>
+          <option value="workplace">職場</option>
+        </select>
+      </div>
 
       <p id="explore-status" class="mvp-form-hint" role="status" aria-live="polite">
         載入探索列表中，請稍候。

@@ -51,6 +51,20 @@
 - [x] 高敏感度護欄：正規化阻擋＋Final Review 宣告（`4818428`，migration 019）
 
 第四批驗證：migrate 至 019 後 PG integration 27 檔 117 通過；`npm test` **639 檔 3,207 通過、0 跳過**（含 8 個 phase payload 測試更新）。一次性 PG 已清理。
+- 2026-12-14 第五批驗證：`npm test` **640 檔 3,210 通過、0 跳過**。Puppeteer 真裝置模擬（375×844 明暗＋1280）逐頁目視通過：暗色模式可讀、搜尋/Admin 表單對齊 token、無水平溢位（`scrollWidth=375`、offenders=0）。截圖存 `I:\WinTemp\opencode\shots\`（不入 repo），一次性伺服器已停。
+
+## 第五批工作範圍（2026-12-14 續，使用者選美術收尾包）
+
+- 補搜尋列/分類選單/Admin 表單樣式（對齊 CSS token，取代瀏覽器預設外觀）。
+- 暗色模式（`prefers-color-scheme` 覆寫 token）。
+- Favicon（`public/favicon.svg`＋路由）＋inline SVG icon（搜尋等關鍵按鈕）。
+- 截圖巡檢：headless Chrome 375px/1280px 檢查主要頁面版面（結果存外部目錄，不入 repo）。
+
+第五批進度：
+- [x] 樣式對齊：搜尋列/分類/Admin 三表單補 `mvp-form` 與專屬 CSS；橫幅/晶片/個資提示色票 token 化（修暗色下硬編碼棕色不可讀）
+- [x] 暗色模式：`prefers-color-scheme: dark` token 覆寫（puppeteer 真裝置模擬驗證明暗兩版）
+- [x] Favicon：`public/favicon.svg`＋14 頁 link＋路由；搜尋鈕 inline SVG icon
+- [x] 375px 溢位巡檢：量測確認無溢位元素（先前 `--window-size` 截圖裁切為最小寬度假象，已用真模擬釐清）；430px 以下 actions 獨佔一行
 
 ## 第四批工作範圍（2026-12-14 續）
 

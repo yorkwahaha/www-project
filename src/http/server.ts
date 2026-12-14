@@ -475,6 +475,11 @@ async function routeRequest(
     return;
   }
 
+  if (method === 'GET' && path === '/favicon.svg') {
+    await sendPublicFile(res, 'favicon.svg', 'image/svg+xml');
+    return;
+  }
+
   if (method === 'GET' && path === '/frontend/public-mvp.css') {
     await sendPublicFile(
       res,

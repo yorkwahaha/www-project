@@ -1,0 +1,66 @@
+import { once } from 'node:events';
+import { readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { createHttpServer } from '../../src/http/server.js';
+import { createInMemoryPollRepository } from '../../src/polls/in-memory-repository.js';
+import { createPollService } from '../../src/polls/service.js';
+
+describe('visual polish guards', () => {
+  it('defines a dark-mode token override', async () => {
+    const css = await readFile(
+      join(process.cwd(), 'public/frontend/public-mvp.css'),
+      'utf8',
+    );
+
+    expect(css).toContain('@media (prefers-color-scheme: dark)');
+    expect(css).toContain('color-scheme: dark');
+    expect(css).toContain('--mvp-bg: #131816');
+    expect(css).toContain('--mvp-text: #e8f0ec');
+  });
+
+  it('styles the explore search row and admin forms instead of browser defaults', async () => {
+    const css = await readFile(
+      join(process.cwd(), 'public/frontend/public-mvp.css'),
+      'utf8',
+    );
+    expect(css).toContain('.mvp-search-form');
+    expect(css).toContain('#admin-token-form');
+    expect(css).toContain('#admin-review-panel');
+
+    const exploreHtml = await readFile(join(process.cwd(), 'public/explore.html'), 'utf8');
+    expect(exploreHtml).toContain('class="mvp-search-form"');
+    expect(exploreHtml).toContain('explore-category-select');
+
+    const adminHtml = await readFile(join(process.cwd(), 'public/admin.html'), 'utf8');
+    expect(adminHtml).toContain('id="admin-token-form" class="mvp-form"');
+    expect(adminHtml).toContain('id="admin-create-form" class="mvp-form"');
+    expect(adminHtml).toContain('id="admin-decision-form" class="mvp-form"');
+  });
+
+  it('ships a favicon linked from every public page and served by the app', async () => {
+    const publicDir = join(process.cwd(), 'public');
+    const htmlFiles = (await readdir(publicDir)).filter((name) => name.endsWith('.html'));
+    expect(htmlFiles.length).toBeGreaterThanOrEqual(14);
+    for (const file of htmlFiles) {
+      const html = await readFile(join(publicDir, file), 'utf8');
+      expect(html, file).toContain('href="/favicon.svg"');
+    }
+
+    const server = createHttpServer({
+      pollService: createPollService(createInMemoryPollRepository()),
+    });
+    server.listen(0, '127.0.0.1');
+    try {
+      await once(server, 'listening');
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('missing listener');
+      const response = await fetch(`http://127.0.0.1:${address.port}/favicon.svg`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toContain('image/svg+xml');
+      expect(await response.text()).toContain('<svg');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});

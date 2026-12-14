@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>管理稽核｜What We Wonder</title>
     <link rel="stylesheet" href="/frontend/public-mvp.css">
   </head>
@@ -18,7 +19,7 @@
         </p>
       </header>
 
-      <form id="admin-token-form">
+      <form id="admin-token-form" class="mvp-form">
         <label for="admin-token-input">管理員憑證</label>
         <input id="admin-token-input" type="password" autocomplete="off" required>
         <button type="submit">載入佇列</button>
@@ -29,7 +30,7 @@
 
       <section id="admin-review-panel" aria-label="審查內容" hidden></section>
 
-      <form id="admin-create-form">
+      <form id="admin-create-form" class="mvp-form">
         <h2>建立校正申請</h2>
         <label for="admin-create-poll-id">問卷 ID</label>
         <input id="admin-create-poll-id" type="text" autocomplete="off" required>
@@ -52,7 +53,7 @@
         <button type="submit">建立申請</button>
       </form>
 
-      <form id="admin-decision-form" hidden>
+      <form id="admin-decision-form" class="mvp-form" hidden>
         <fieldset>
           <legend>我的決定（獨立盲審，定案前看不到他人決定）</legend>
           <label><input type="radio" name="admin-decision" value="approve" required> 同意更正</label>

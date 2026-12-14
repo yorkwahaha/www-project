@@ -49,8 +49,8 @@ describe('Phase 229 poll creation my polls onboarding navigation copy runtime', 
       ui.PUBLIC_CREATOR_CREATE_SUCCESS_MANAGE_HINT,
     );
     expect(ui.PUBLIC_CREATE_POLL_PAGE_LEAD).toBe('寫一句問題，加幾個選項就能發佈。');
-    expect(ui.PUBLIC_CREATE_POLL_PAGE_BANNER_BODY).toContain('?live=1');
-    expect(ui.PUBLIC_CREATE_POLL_PAGE_BANNER_BODY).toContain('不會儲存');
+    expect(ui.PUBLIC_CREATE_POLL_PAGE_BANNER_BODY).toContain('實際建立問卷並儲存');
+    expect(ui.PUBLIC_CREATE_POLL_PAGE_BANNER_BODY).not.toContain('不會儲存');
     expect(ui.PUBLIC_MY_POLLS_PAGE_LEAD).toContain('收集中看不到票數');
     expect(ui.PUBLIC_CREATOR_MY_POLLS_LEAD_HINT).toContain('建立流程');
     expect(ui.PUBLIC_CREATOR_MY_POLLS_LEAD_HINT).not.toMatch(/工作階段/);
@@ -218,13 +218,13 @@ describe('Phase 229 poll creation my polls onboarding navigation copy runtime', 
     expect(createPollHtml).toContain('id="create-poll-my-polls-nav-hint"');
     expect(createPollHtml).toContain('id="create-poll-page-lead"');
     expect(ui.PUBLIC_CREATE_POLL_PAGE_LEAD).toBe('寫一句問題，加幾個選項就能發佈。');
-    expect(ui.PUBLIC_CREATE_POLL_PAGE_BANNER_BODY).toContain('?live=1');
+    expect(ui.PUBLIC_CREATE_POLL_PAGE_BANNER_BODY).toContain('實際建立問卷並儲存');
     expect(myPollsHtml).toContain('id="my-polls-page-banner"');
     expect(myPollsHtml).toContain('id="my-polls-quota-panel-body"');
     expect(myPollsHtml).toContain('id="my-polls-create-poll-nav-hint"');
     expect(myPollsHtml).toContain('id="my-polls-page-lead"');
     expect(ui.PUBLIC_MY_POLLS_PAGE_LEAD).toContain('收集中看不到票數');
-    expect(ui.PUBLIC_MY_POLLS_PAGE_BANNER_BODY).toContain('?live=1');
+    expect(ui.PUBLIC_MY_POLLS_PAGE_BANNER_BODY).toContain('管理你實際建立的問卷');
     expect(myPollsHtml).not.toContain('creator_session');
     expect(myPollsHtml).not.toContain('X-User-Id');
   });

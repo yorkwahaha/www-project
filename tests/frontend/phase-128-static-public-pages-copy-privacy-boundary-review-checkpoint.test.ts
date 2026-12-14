@@ -92,7 +92,7 @@ describe('Phase 128 static public pages copy privacy boundary review checkpoint'
     expect(login).toContain('登入會建立瀏覽器工作階段');
     expect(login).toContain('註冊不會自動登入');
     expect(login).toContain('測試身份');
-    expect(login).toContain('即時模式');
+    expect(login).toContain('發起問卷請先登入');
     expect(login).toContain('個人資料頁');
     expect(login).not.toMatch(/POST \/login\/session/);
     expect(login).not.toMatch(FORBIDDEN_GUARANTEE_COPY);
@@ -110,7 +110,7 @@ describe('Phase 128 static public pages copy privacy boundary review checkpoint'
 
     expect(myPolls).toContain('收集中看不到票數');
     expect(myPolls).toContain('範例');
-    expect(myPolls).toContain('?live=1');
+    expect(myPolls).not.toContain('?live=1');
     expect(myPolls).not.toContain('creator_session');
 
     expect(results).toContain('收集中不顯示票數');

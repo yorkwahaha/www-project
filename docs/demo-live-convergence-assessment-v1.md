@@ -3,6 +3,11 @@
 日期：2026-12-14。目的：盤點 `?live=1` / demo slug / `ui_state` 預覽等雙模機制的影響面，
 作為分階段退場的依據。本文件不改變任何 runtime 行為。
 
+> 狀態更新（14B 已完成）：建立頁/我的問卷已改 live-first（`?live=1` 保留接受但不再是閘門，
+> 站內連結全改無參數路徑，文案改為登入後建立）；E2E 改走建立頁 UI 表單建立問卷。
+> 並修掉 E2E 抓到的真 bug：`#poll-description:empty {display:none}` 使描述欄位永遠不可見。
+> 下方「分階段退場計畫」14B 內容即已落地範圍；14C/14D 尚未做。
+
 ## 現況盤點（2026-12-14 量測， occurrences 計數）
 
 | 機制 | public | src | tests | scripts | 做什麼 |

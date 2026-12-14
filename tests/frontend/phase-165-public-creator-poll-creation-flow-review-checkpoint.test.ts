@@ -73,12 +73,10 @@ describe('Phase 165 public creator poll creation flow review checkpoint', () => 
     expect(demo.status).toBe('demo_static');
     expect(fetchImpl).not.toHaveBeenCalled();
 
-    expect(createSource).toContain('const useLiveApi = parseLiveApiMode(search)');
-    expect(createSource).toMatch(/if \(useLiveApi\) \{[\s\S]*ensureCreatorSessionForLiveMode/);
-    expect(createSource).toMatch(
-      /const created = useLiveApi[\s\S]*submitCreatePoll\([\s\S]*: submitCreatePollDemo/,
-    );
-    expect(createSource).toContain('demoStatic: !useLiveApi');
+    expect(createSource).not.toContain('parseLiveApiMode');
+    expect(createSource).toMatch(/await ensureCreatorSessionForLiveMode\(\{/);
+    expect(createSource).toMatch(/const created = await submitCreatePoll\(\{/);
+    expect(createSource).not.toContain('demoStatic: !useLiveApi');
   });
 
   it('keeps live path on creator_session only with localhost demo bootstrap before POST /creator/polls', async () => {
@@ -164,12 +162,12 @@ describe('Phase 165 public creator poll creation flow review checkpoint', () => 
     );
   });
 
-  it('keeps static create-poll.html in demo posture with disabled future eligibility fields', async () => {
+  it('keeps static create-poll.html in live posture with disabled future eligibility fields', async () => {
     const html = await readFile(join(process.cwd(), 'public/create-poll.html'), 'utf8');
 
-    expect(html).toContain('展示模式');
-    expect(html).toContain('展示用，不儲存');
-    expect(html).toContain('資料不會儲存');
+    expect(html).toContain('實際建立問卷並儲存');
+    expect(html).not.toContain('展示用，不儲存');
+    expect(html).not.toContain('資料不會儲存');
     expect(html).toContain('收集中看不到期中票數或百分比');
     expect(html).toContain('mvp-form-demo-fields');
     expect(html).toContain('正式上線後開放');

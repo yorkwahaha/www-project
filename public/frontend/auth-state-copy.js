@@ -2,7 +2,7 @@
  * Phase 75 — shared auth state navigation copy (static UX only; no auth runtime).
  * Phase 94 — registration/login navigation and flow copy polish.
  * Centralized onboarding copy lives in public-mvp-ui.js.
- * Non-production demo paths: MVP X-User-Id, creator_session (?live=1); 非正式登入展示 only; 僅 /creator/*.
+ * Non-production demo paths: MVP X-User-Id, creator_session (live creator flows); 非正式登入展示 only; 僅 /creator/*.
  */
 
 import {

@@ -326,7 +326,7 @@ describe('Phase 169 public MVP full-flow smoke checkpoint', () => {
       formValues: { title: '示範', description: '說明', options: ['甲', '乙'] },
     });
     expect(demo.status).toBe('demo_static');
-    expect(createSource).toContain('parseLiveApiMode(search)');
+    expect(createSource).not.toContain('parseLiveApiMode');
     expect(createSource).toContain('ensureCreatorSessionForLiveMode');
     expect(createSource).toContain('submitCreatePollDemo');
   });
@@ -340,8 +340,8 @@ describe('Phase 169 public MVP full-flow smoke checkpoint', () => {
     const myPollsHtml = await readFile(join(process.cwd(), 'public/my-polls.html'), 'utf8');
 
     expect(parseLiveApiMode('?live=1')).toBe(true);
-    expect(myPollsHtml).toContain('?live=1');
-    expect(myPollsHtml).toContain('即時模式');
+    expect(myPollsHtml).not.toContain('?live=1');
+    expect(myPollsHtml).toContain('管理你實際建立的問卷');
     expect(myPollsHtml).not.toContain('creator_session');
     expect(myPollsSource).toContain('/creator/polls');
     expect(myPollsSource).toContain('data-mock-dashboard');

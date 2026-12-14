@@ -47,7 +47,7 @@ describe('Phase 285 public explore feed empty state copy polish', () => {
 
     expect(exploreHtml).toContain(NEW_EMPTY_MESSAGE);
     expect(exploreHtml).toContain(NEW_EMPTY_SUMMARY);
-    expect(exploreHtml).toContain('href="/polls/new?live=1"');
+    expect(exploreHtml).toContain('href="/polls/new"');
     expect(exploreHtml).toContain('建立問卷');
     expect(exploreHtml).not.toContain('目前沒有正在收集中的公開問卷');
   });
@@ -94,7 +94,7 @@ describe('Phase 285 public explore feed empty state copy polish', () => {
     renderPublicEmptyStatePanel(documentObject, emptyHost, {
       message: publicUi.PUBLIC_EXPLORE_EMPTY_MESSAGE,
       summary: publicUi.PUBLIC_EXPLORE_EMPTY_SUMMARY,
-      ctaHref: '/polls/new?live=1',
+      ctaHref: '/polls/new',
       ctaLabel: publicUi.PUBLIC_EXPLORE_EMPTY_CTA_LABEL,
     });
 

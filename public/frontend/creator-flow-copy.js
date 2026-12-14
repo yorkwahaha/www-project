@@ -132,7 +132,7 @@ export function renderCreatorManageLinks(host, { pollId, locationObject = global
 
   const myPolls = host.ownerDocument.createElement('a');
   myPolls.className = 'mvp-action-link mvp-creator-flow-link';
-  myPolls.href = '/my-polls?live=1';
+  myPolls.href = '/my-polls';
   myPolls.textContent = PUBLIC_CTA_MY_POLLS_LABEL;
 
   const results = host.ownerDocument.createElement('a');

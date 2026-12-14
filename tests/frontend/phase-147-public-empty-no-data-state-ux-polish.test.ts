@@ -151,7 +151,7 @@ describe('Phase 147 public empty / no data state UX polish', () => {
         return selector === 'p' ? paragraphs : [];
       },
       querySelector(selector: string) {
-        return selector === 'a[href="/polls/new?live=1"]' ? createLink : null;
+        return selector === 'a[href="/polls/new"]' ? createLink : null;
       },
     };
     const documentObject = {

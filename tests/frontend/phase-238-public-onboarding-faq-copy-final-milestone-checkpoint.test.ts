@@ -153,10 +153,10 @@ describe('Phase 238 public onboarding faq copy final milestone checkpoint', () =
 
     expect(createPollHtml).toContain('id="create-poll-page-banner"');
     expect(createPollHtml).toContain('create-poll-my-polls-nav-hint');
-    expect(ui.PUBLIC_CREATE_POLL_PAGE_BANNER_BODY).toContain('展示模式');
+    expect(ui.PUBLIC_CREATE_POLL_PAGE_BANNER_BODY).toContain('實際建立問卷並儲存');
     expect(myPollsHtml).toContain('id="my-polls-page-banner"');
     expect(myPollsHtml).toContain('my-polls-create-poll-nav-hint');
-    expect(ui.PUBLIC_MY_POLLS_PAGE_BANNER_BODY).toContain('?live=1');
+    expect(ui.PUBLIC_MY_POLLS_PAGE_BANNER_BODY).toContain('管理你實際建立的問卷');
     expect(myPollsHtml).not.toContain('creator_session');
     expect(myPollsHtml).not.toContain('X-User-Id');
   });
@@ -245,7 +245,7 @@ describe('Phase 238 public onboarding faq copy final milestone checkpoint', () =
     };
 
     createPoll.syncCreatePollPageOnboardingCopy(documentObject);
-    expect(createPollSource).toContain('parseLiveApiMode');
+    expect(createPollSource).not.toContain('parseLiveApiMode');
     expect(createPollSource).toContain("fetchImpl('/creator/polls'");
     expect(createPollSource).not.toMatch(FORBIDDEN_STORAGE);
   });

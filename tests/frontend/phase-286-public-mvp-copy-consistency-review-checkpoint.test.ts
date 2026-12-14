@@ -203,7 +203,7 @@ describe('Phase 286 public MVP copy consistency review checkpoint', () => {
     expect(explore.EXPLORE_FEED_EMPTY_SUMMARY).toBe(PHASE_285_EMPTY_SUMMARY);
     expect(exploreHtml).toContain(PHASE_285_EMPTY_MESSAGE);
     expect(exploreHtml).toContain(PHASE_285_EMPTY_SUMMARY);
-    expect(exploreHtml).toContain('href="/polls/new?live=1"');
+    expect(exploreHtml).toContain('href="/polls/new"');
     expect(exploreHtml).not.toContain('目前沒有正在收集中的公開問卷');
   });
 

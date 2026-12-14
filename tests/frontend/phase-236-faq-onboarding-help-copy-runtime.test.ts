@@ -43,7 +43,7 @@ describe('Phase 236 faq onboarding help copy runtime', () => {
     expect(ui.PUBLIC_FAQ_ONBOARDING_MESSAGES).toContain(ui.PUBLIC_FAQ_PARTICIPANT_VOTE_STEP);
     expect(ui.PUBLIC_FAQ_ONBOARDING_MESSAGES).toContain(ui.PUBLIC_FAQ_PROFILE_DEMO_BOUNDARY_NOTE);
     expect(ui.PUBLIC_FAQ_ACCOUNT_FLOW_INTRO).toContain('不會自動登入');
-    expect(ui.PUBLIC_FAQ_CREATOR_FLOW_LIVE_STEP).toContain('?live=1');
+    expect(ui.PUBLIC_FAQ_CREATOR_FLOW_LIVE_STEP).toContain('登入後建立的問卷可即時管理');
     expect(ui.PUBLIC_FAQ_CREATOR_FLOW_MY_POLLS_STEP).toContain('建立流程');
     expect(ui.PUBLIC_FAQ_PARTICIPANT_COLLECTING_STEP).toBe(
       ui.PUBLIC_VOTE_POLICY_COLLECTING_HIDDEN_TEXT,
@@ -91,7 +91,7 @@ describe('Phase 236 faq onboarding help copy runtime', () => {
     expect(faqHtml).toContain('id="faq-participant-flow"');
     expect(faqHtml).toContain('/registration');
     expect(faqHtml).toContain('/login');
-    expect(faqHtml).toContain('/polls/new?live=1');
+    expect(faqHtml).toContain('/polls/new');
     expect(faqHtml).toContain('/vote/demo');
     expect(faqHtml).toContain('/results/demo');
     expect(faqHtml).toContain('不會自動登入');

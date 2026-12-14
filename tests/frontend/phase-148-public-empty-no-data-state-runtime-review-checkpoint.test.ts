@@ -126,7 +126,7 @@ describe('Phase 148 public empty / no data state runtime review checkpoint', () 
         return selector === 'p' ? paragraphs : [];
       },
       querySelector(selector: string) {
-        return selector === 'a[href="/polls/new?live=1"]' ? createLink : null;
+        return selector === 'a[href="/polls/new"]' ? createLink : null;
       },
     };
     const documentObject = {

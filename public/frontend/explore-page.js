@@ -242,7 +242,7 @@ export function syncExploreEmptyStatePanel(documentObject) {
     renderPublicEmptyStatePanel(documentObject, emptyPanel, {
       message: PUBLIC_EXPLORE_EMPTY_MESSAGE,
       summary: PUBLIC_EXPLORE_EMPTY_SUMMARY,
-      ctaHref: '/polls/new?live=1',
+      ctaHref: '/polls/new',
       ctaLabel: PUBLIC_EXPLORE_EMPTY_CTA_LABEL,
     });
     return;
@@ -254,7 +254,7 @@ export function syncExploreEmptyStatePanel(documentObject) {
   if (paragraphs?.[1]) {
     paragraphs[1].textContent = PUBLIC_EXPLORE_EMPTY_SUMMARY;
   }
-  const createLink = emptyPanel.querySelector?.('a[href="/polls/new?live=1"]');
+  const createLink = emptyPanel.querySelector?.('a[href="/polls/new"]');
   if (createLink) {
     createLink.textContent = PUBLIC_EXPLORE_EMPTY_CTA_LABEL;
   }

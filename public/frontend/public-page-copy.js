@@ -7,7 +7,7 @@ export const PUBLIC_LOGIN_FORM_READY_HINT =
   '請輸入已核准的登入憑證。登入狀態會由伺服器驗證後更新。';
 
 export const PUBLIC_LOGIN_SHELL_DEMO_HINT =
-  '本機展示可使用個人資料頁與投票頁的測試身份示範，或以即時模式（?live=1）發起問卷。';
+  '本機展示可使用個人資料頁與投票頁的測試身份示範；發起問卷請先登入。';
 
 export const PUBLIC_REGISTRATION_READY_HINT =
   '請填寫帳號資料與已核准的登入憑證。註冊完成後仍須前往登入。';
@@ -89,10 +89,10 @@ export const PUBLIC_MY_POLLS_PAGE_LEAD =
 export const PUBLIC_CREATE_POLL_PAGE_LEAD = '寫一句問題，加幾個選項就能發佈。';
 
 export const PUBLIC_CREATE_POLL_PAGE_BANNER_BODY =
-  '目前為展示模式：此頁預設僅做欄位檢查，資料不會儲存。若要實際建立並管理問卷，請在網址加上 ?live=1（即時模式）。';
+  '此頁會實際建立問卷並儲存。建立前請先登入；未登入時送出將引導至登入頁。';
 
 export const PUBLIC_CREATE_POLL_LIVE_MODE_HINT =
-  '即時模式會實際建立問卷。建立成功後可至「我的問卷」管理、分享投票連結，或執行取消／結束收集／下架等狀態操作。';
+  '建立成功後可至「我的問卷」管理、分享投票連結，或執行取消／結束收集／下架等狀態操作。';
 
 export const PUBLIC_CREATE_POLL_MY_POLLS_NAV_HINT_LEAD = '建立問卷後，可到';
 
@@ -100,10 +100,10 @@ export const PUBLIC_CREATE_POLL_MY_POLLS_NAV_HINT_TAIL =
   '管理已建立的問卷、分享投票連結。';
 
 export const PUBLIC_MY_POLLS_PAGE_BANNER_BODY =
-  '此頁預設為範例儀表板，資料僅供預覽。若要管理你實際建立的問卷，請在網址加上 ?live=1（即時模式）；須先完成登入與發起者身分準備。';
+  '此頁管理你實際建立的問卷；下方範例列僅供預覽。管理實際問卷須先完成登入與發起者身分準備。';
 
 export const PUBLIC_MY_POLLS_QUOTA_PANEL_LEAD =
-  '額度與品質點數依信任等級規劃（正式上線後計算）。鎖定期內不可下架或修改。下方表格為範例；即時管理請先';
+  '額度與品質點數依信任等級規劃（正式上線後計算）。鎖定期內不可下架或修改。下方表格為範例；管理實際問卷請先';
 
 export const PUBLIC_MY_POLLS_QUOTA_PANEL_MID = '，再開啟 ';
 
@@ -218,10 +218,10 @@ export const PUBLIC_FAQ_ACCOUNT_FLOW_PROFILE_STEP =
   '若需準備部分問卷的正式投票，可至個人資料頁填寫出生年月與目前主要居住地；這不表示可保證符合或不符合任何問卷資格。';
 
 export const PUBLIC_FAQ_CREATOR_FLOW_DEMO_STEP =
-  '建立問卷頁預設為展示模式，送出僅做欄位檢查，資料不會儲存。';
+  '建立問卷頁送出後會實際建立問卷並儲存；建立前請先登入。';
 
 export const PUBLIC_FAQ_CREATOR_FLOW_LIVE_STEP =
-  '若要實際建立並管理問卷，請在網址加上 ?live=1（即時模式）。';
+  '未登入時送出將引導至登入頁；登入後建立的問卷可即時管理。';
 
 export const PUBLIC_FAQ_CREATOR_FLOW_MY_POLLS_STEP =
   '建立成功後可至「我的問卷」管理已建立的問卷、分享投票連結；此頁僅管理你透過本站台建立流程所建立的問卷。';
@@ -238,7 +238,7 @@ export const PUBLIC_FAQ_PARTICIPANT_RESULTS_STEP =
 export const PUBLIC_FAQ_PARTICIPANT_COLLECTING_STEP = PUBLIC_VOTE_POLICY_COLLECTING_HIDDEN_TEXT;
 
 export const PUBLIC_FAQ_PROFILE_DEMO_BOUNDARY_NOTE =
-  '本機展示時，個人資料與投票頁可能使用測試身份示範，非正式登入；發起問卷請使用即時模式（?live=1）。正式上線後須透過已核准憑證登入與操作。';
+  '本機展示時，個人資料與投票頁可能使用測試身份示範，非正式登入；發起問卷請先登入。正式上線後須透過已核准憑證登入與操作。';
 
 export const PUBLIC_FAQ_PROFILE_FIELDS_PURPOSE_LEAD =
   '部分問卷僅限特定年齡區間或居住縣市的參與者參與正式投票。';
@@ -290,9 +290,9 @@ export const PUBLIC_HOME_ACCOUNT_FLOW_LOGIN_NOTE =
 
 export const PUBLIC_HOME_DEMO_FLOW_LEAD = '本機 demo：';
 
-export const PUBLIC_HOME_DEMO_CREATE_POLL_LINK_LABEL = '建立問卷（?live=1）';
+export const PUBLIC_HOME_DEMO_CREATE_POLL_LINK_LABEL = '建立問卷';
 
-export const PUBLIC_HOME_DEMO_CREATE_POLL_HREF = '/polls/new?live=1';
+export const PUBLIC_HOME_DEMO_CREATE_POLL_HREF = '/polls/new';
 
 export const PUBLIC_HOME_PROFILE_HREF = '/profile';
 

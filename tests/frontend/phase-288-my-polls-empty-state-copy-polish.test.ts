@@ -34,7 +34,7 @@ describe('Phase 288 my polls empty state copy polish', () => {
     expect(myPolls.MY_POLLS_EMPTY_MESSAGE).toBe(publicUi.PUBLIC_MY_POLLS_EMPTY_MESSAGE);
     expect(myPolls.MY_POLLS_EMPTY_SUMMARY).toBe(publicUi.PUBLIC_MY_POLLS_EMPTY_SUMMARY);
     expect(creatorCopy.CREATOR_FLOW_COPY.myPollsEmpty).toBe(NEW_EMPTY_HEADLINE);
-    expect(publicUi.PUBLIC_CTA_GO_TO_CREATE_POLL_LIVE_LABEL).toBe('前往建立問卷（即時模式）');
+    expect(publicUi.PUBLIC_CTA_GO_TO_CREATE_POLL_LIVE_LABEL).toBe('前往建立問卷');
   });
 
   it('keeps loading and failure copy unchanged while empty copy is polished', async () => {
@@ -89,7 +89,7 @@ describe('Phase 288 my polls empty state copy polish', () => {
     renderPublicEmptyStatePanel(documentObject, emptyHost, {
       message: publicUi.PUBLIC_MY_POLLS_EMPTY_MESSAGE,
       summary: publicUi.PUBLIC_MY_POLLS_EMPTY_SUMMARY,
-      ctaHref: '/polls/new?live=1',
+      ctaHref: '/polls/new',
       ctaLabel: publicUi.PUBLIC_CTA_GO_TO_CREATE_POLL_LIVE_LABEL,
       ctaClassName: 'mvp-action-link',
     });
@@ -97,7 +97,7 @@ describe('Phase 288 my polls empty state copy polish', () => {
     const rendered = collectText(emptyHost);
     expect(rendered).toContain(NEW_EMPTY_MESSAGE);
     expect(rendered).toContain(NEW_EMPTY_SUMMARY);
-    expect(rendered).toContain('前往建立問卷（即時模式）');
+    expect(rendered).toContain('前往建立問卷');
     expect(rendered).not.toContain(OLD_EMPTY_MESSAGE);
     expect(rendered).not.toContain(OLD_EMPTY_SUMMARY);
     expect(rendered).not.toMatch(FORBIDDEN_OUTCOME_COPY);

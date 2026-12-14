@@ -87,7 +87,7 @@ describe('creator flow copy', () => {
       '結果頁（發起者）',
     ]);
     expect(links[0]!.href).toBe(`/vote/${pollId}`);
-    expect(links[1]!.href).toBe('/my-polls?live=1');
+    expect(links[1]!.href).toBe('/my-polls');
     expect(links[2]!.href).toBe(`/results/${pollId}?creator=1`);
     expect(collectText(host)).toContain(`https://example.test/vote/${pollId}`);
   });

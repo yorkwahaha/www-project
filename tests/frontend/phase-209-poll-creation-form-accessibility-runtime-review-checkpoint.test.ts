@@ -94,10 +94,8 @@ describe('Phase 209 poll creation form accessibility runtime review checkpoint',
     expect(created.poll_id).toBe('demo');
     expect(created.status).toBe('demo_static');
     expect(createPollSource).toContain('submitCreatePollDemo');
-    expect(createPollSource).toMatch(
-      /const created = useLiveApi[\s\S]*submitCreatePoll\([\s\S]*: submitCreatePollDemo/,
-    );
-    expect(createPollSource).toContain('parseLiveApiMode');
+    expect(createPollSource).toMatch(/const created = await submitCreatePoll\(\{/);
+    expect(createPollSource).not.toContain('parseLiveApiMode');
     expect(createPollSource).toContain('ensureCreatorSessionForLiveMode');
     expect(createPollSource).not.toMatch(FORBIDDEN_STORAGE);
   });

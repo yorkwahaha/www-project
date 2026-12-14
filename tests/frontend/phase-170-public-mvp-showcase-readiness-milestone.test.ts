@@ -13,9 +13,9 @@ const PUBLIC_MVP_ROUTES = [
   '/profile',
   '/explore',
   '/polls/new',
-  '/polls/new?live=1',
+  '/polls/new',
   '/my-polls',
-  '/my-polls?live=1',
+  '/my-polls',
   '/vote/:id',
   '/results/:id',
   '/faq',
@@ -61,7 +61,7 @@ describe('Phase 170 public MVP showcase readiness milestone', () => {
     expect(source).toContain('parseLiveApiMode');
     expect(parseLiveApiMode('?live=1')).toBe(true);
     expect(parseLiveApiMode('')).toBe(false);
-    expect(myPollsHtml).toContain('?live=1');
+    expect(myPollsHtml).not.toContain('?live=1');
     expect(myPollsHtml).not.toContain('creator_session');
     // Phase 301: the homepage demo/account note (with its 測試身份示範 copy) was
     // removed when the home became an ultra-minimal collecting-only swipe shell;

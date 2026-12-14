@@ -173,3 +173,12 @@ typecheck、migrate:check（20）、check:frontend（41）exit 0；docker build 
 - 盤點 `?live=1`（public 32/tests 49）、`demoOnly`（41/36）、`ui_state`（24/20）、demo slug 與 demo chrome 標頭的影響面與檔案清單。
 - 分階段計畫：14B live-first 預設 → 14C demo slug/假 payload 退場 → 14D ui_state 可選退場；每階段獨立驗證。
 - 明細見 `docs/demo-live-convergence-assessment-v1.md`。本階段無行為變更、未 commit 前的驗證同第十三批。
+
+## 第十四批 14B（2026-12-15 續）：Live-first 預設
+
+- 建立頁/我的問卷移除 `parseLiveApiMode` 閘門：一律走真實 creator API（production 走 `www_session`，
+  本機走既有 creator_session bootstrap）；`?live=1` 參數仍被接受但不影響行為，站內連結改無參數路徑。
+- 文案常數與 HTML fallback 同步改為登入後建立敘述（banner/hint/FAQ/login）；歷史守門測試斷言改為新結構等價檢查。
+- E2E 改走建立頁 UI 表單建問卷（取代 API 直打）；並修掉 E2E 抓到的 CSS 真 bug
+  （`#poll-description:empty{display:none}` 使描述欄位永遠不可見）。
+- 保留至 14C：demo slug/假 payload、`submitCreatePollDemo` 與 demo success 渲染、ui_state 預覽、demo chrome 標頭。

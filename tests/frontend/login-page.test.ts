@@ -19,7 +19,7 @@ describe('login page frontend shell', () => {
     expect(html).not.toMatch(/fail closed/i);
     expect(html).not.toMatch(/AUTH_REQUIRED/);
     expect(html).toContain('測試身份');
-    expect(html).toContain('即時模式');
+    expect(html).toContain('發起問卷請先登入');
     expect(html).toContain('帳號流程');
     expect(html).toContain('個人資料頁');
     expect(html).toContain('login-shell-form');

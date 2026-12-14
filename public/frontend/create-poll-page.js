@@ -2,7 +2,6 @@ import {
   DEMO_POLL_SLUG,
   buildDemoResultPath,
   buildDemoVotePath,
-  parseLiveApiMode,
 } from './public-mvp-demo.js';
 import {
   announceToStatusRegion,
@@ -291,7 +290,7 @@ export function syncCreatePollOnboardingNavigationHints(documentObject) {
     navHint.replaceChildren();
     navHint.append(documentObject.createTextNode(PUBLIC_CREATE_POLL_MY_POLLS_NAV_HINT_LEAD));
     const myPollsLink = documentObject.createElement('a');
-    myPollsLink.href = '/my-polls?live=1';
+    myPollsLink.href = '/my-polls';
     myPollsLink.textContent = PUBLIC_CTA_GO_TO_MY_POLLS_LABEL;
     navHint.append(myPollsLink);
     navHint.append(documentObject.createTextNode(PUBLIC_CREATE_POLL_MY_POLLS_NAV_HINT_TAIL));
@@ -395,12 +394,13 @@ export function bootstrapCreatePollPage({
   }
 
   const search = globalThis.location?.search ?? '';
-  const useLiveApi = parseLiveApiMode(search);
+  // Live-first (batch 14B): submissions always use the real creator API.
+  // Legacy ?live=1 links keep working but no longer gate behavior.
   const uiMockState = isPublicDemoChromeAllowed(globalThis.location?.hostname)
     ? parseUiMockState(search)
     : null;
   mountUiMockPreviewChrome(documentObject, uiMockState);
-  submitButton.textContent = useLiveApi ? SUBMIT_IDLE_LABEL_LIVE : SUBMIT_IDLE_LABEL;
+  submitButton.textContent = SUBMIT_IDLE_LABEL_LIVE;
 
   const formParent = form.parentElement;
   if (uiMockState && formParent) {
@@ -426,7 +426,7 @@ export function bootstrapCreatePollPage({
     }
     setBusySubmitButton(submitButton, {
       busy: true,
-      idleLabel: useLiveApi ? SUBMIT_IDLE_LABEL_LIVE : SUBMIT_IDLE_LABEL,
+      idleLabel: SUBMIT_IDLE_LABEL_LIVE,
       busyLabel: SUBMIT_BUSY_LABEL,
     });
     announceToStatusRegion(message, CREATE_POLL_SUBMIT_PENDING_MESSAGE);
@@ -443,25 +443,17 @@ export function bootstrapCreatePollPage({
     };
 
     try {
-      if (useLiveApi) {
-        await ensureCreatorSessionForLiveMode({
-          fetchImpl,
-          locationObject: globalThis.location,
-        });
-      }
-      const created = useLiveApi
-        ? await submitCreatePoll({
-            formValues,
-            fetchImpl,
-            now,
-          })
-        : submitCreatePollDemo({ formValues });
-      announceToStatusRegion(
-        message,
-        useLiveApi ? CREATE_POLL_SUCCESS_MESSAGE : CREATE_POLL_DEMO_SUCCESS_MESSAGE,
-      );
+      await ensureCreatorSessionForLiveMode({
+        fetchImpl,
+        locationObject: globalThis.location,
+      });
+      const created = await submitCreatePoll({
+        formValues,
+        fetchImpl,
+        now,
+      });
+      announceToStatusRegion(message, CREATE_POLL_SUCCESS_MESSAGE);
       renderCreatePollSuccess(success, created, {
-        demoStatic: !useLiveApi,
         fetchImpl,
         title: formValues.title.trim(),
       });
@@ -481,7 +473,7 @@ export function bootstrapCreatePollPage({
       if (!form.hidden) {
         setBusySubmitButton(submitButton, {
           busy: false,
-          idleLabel: useLiveApi ? SUBMIT_IDLE_LABEL_LIVE : SUBMIT_IDLE_LABEL,
+          idleLabel: SUBMIT_IDLE_LABEL_LIVE,
           busyLabel: SUBMIT_BUSY_LABEL,
         });
       }

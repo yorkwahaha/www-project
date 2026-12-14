@@ -494,7 +494,7 @@ export const PUBLIC_CTA_CREATOR_RESULTS_LABEL = '結果頁（發起者）';
 /** Frontend-owned creator / my-polls CTA link labels. */
 export const PUBLIC_CTA_MY_POLLS_LABEL = '我的問卷';
 export const PUBLIC_CTA_GO_TO_MY_POLLS_LABEL = '前往我的問卷';
-export const PUBLIC_CTA_GO_TO_CREATE_POLL_LIVE_LABEL = '前往建立問卷（即時模式）';
+export const PUBLIC_CTA_GO_TO_CREATE_POLL_LIVE_LABEL = '前往建立問卷';
 
 /** Frontend-owned share / copy CTA link labels. */
 export const PUBLIC_CTA_COPY_VOTE_LINK_LABEL = '複製投票連結';
@@ -565,14 +565,14 @@ export const PUBLIC_AUTH_GUEST_CHIP_TITLE =
 export const PUBLIC_AUTH_DEMO_IDENTITY_CHIP_ARIA_LABEL =
   '目前為 MVP 測試身份展示，非正式登入或 creator_session';
 export const PUBLIC_AUTH_DEMO_IDENTITY_CHIP_TITLE =
-  '本機以 X-User-Id 示範個人資料與投票；發起者流程請用 creator_session（?live=1）';
+  '本機以 X-User-Id 示範個人資料與投票；發起者流程登入後即可建立問卷。';
 export const PUBLIC_AUTH_BANNER_ARIA_LABEL = '身分與登入狀態說明';
 export const PUBLIC_AUTH_BANNER_GUEST_LEAD = '正式帳號流程';
 export const PUBLIC_AUTH_BANNER_GUEST_BODY =
   '註冊只建立帳號資料，不會自動登入；完成註冊後請到登入頁。登入後才會在頁首顯示帳號名稱。缺少已核准憑證時，受保護功能會拒絕存取，不會退回 MVP X-User-Id 或 creator_session。';
 export const PUBLIC_AUTH_BANNER_LOCAL_DEMO_TITLE = '本機 demo 測試身份';
 export const PUBLIC_AUTH_BANNER_LOCAL_DEMO_BODY =
-  '個人資料與投票使用 MVP X-User-Id；發起問卷請用 ?live=1 的 creator_session（僅 /creator/*，非一般 user auth）。';
+  '個人資料與投票使用 MVP X-User-Id；發起問卷登入後以 creator_session（僅 /creator/*，非一般 user auth）操作。';
 export const PUBLIC_AUTH_BANNER_NAV_DEMO_NOTE =
   '上方「展示用已登入導覽」僅切換導覽列外觀，並非真實登入或帳號狀態。';
 export const PUBLIC_AUTH_DEMO_NAV_SWITCH_LABEL = '切換導覽展示（非登入）';
@@ -901,7 +901,7 @@ export const PUBLIC_MY_POLLS_VOTE_LINK_COPY_FAILED_MESSAGE =
 export const PUBLIC_MY_POLLS_DEMO_SHARE_COPY_FAILED_MESSAGE =
   PUBLIC_SHARE_LINK_MANUAL_COPY_MESSAGE;
 export const PUBLIC_MY_POLLS_DEMO_ROW_USE_LIVE_BLOCK_MESSAGE =
-  '此為範例列。請使用上方「即時問卷」區塊，或先以 ?live=1 建立問卷。';
+  '此為範例列。請使用上方「即時問卷」區塊，或先建立問卷。';
 export const PUBLIC_MY_POLLS_DEMO_ROW_USE_LIVE_MANAGE_MESSAGE =
   '此為範例列。請使用上方「即時問卷」區塊操作已建立的問卷。';
 

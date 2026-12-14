@@ -78,7 +78,7 @@ describe('Phase 166 public my-polls creator lifecycle UX review checkpoint', () 
     expect(html).toContain('data-mock-dashboard="true"');
     expect(source).toContain('data-live-owned-list');
     expect(source).toContain('aria-hidden');
-    expect(source).toMatch(/if \(useLiveApi\) \{[\s\S]*mountLiveCreatorManagePanel/);
+    expect(source).toContain('void mountLiveCreatorManagePanel(documentObject)');
     expect(source).toContain('showDemoOnlyFeedback');
     expect(html).not.toContain('data-live-owned-list');
   });
@@ -134,8 +134,8 @@ describe('Phase 166 public my-polls creator lifecycle UX review checkpoint', () 
 
     expect(credentialVerifierTest).toContain('creator_session');
     expect(source).not.toContain('creator_session');
-    expect(html).toContain('?live=1');
-    expect(html).toContain('即時模式');
+    expect(html).not.toContain('?live=1');
+    expect(html).toContain('管理你實際建立的問卷');
     expect(html).not.toContain('creator_session');
   });
 
@@ -229,7 +229,7 @@ describe('Phase 166 public my-polls creator lifecycle UX review checkpoint', () 
     const serialized = JSON.stringify(host);
     expect(serialized).toContain(`/vote/${safeOwnedPoll.poll_id}`);
     expect(serialized).toContain(`/results/${safeOwnedPoll.poll_id}?creator=1`);
-    expect(serialized).toContain('/my-polls?live=1');
+    expect(serialized).toContain('/my-polls');
     expect(serialized).not.toMatch(FORBIDDEN_LEAKAGE_COPY);
   });
 

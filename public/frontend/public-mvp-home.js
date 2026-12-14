@@ -507,7 +507,7 @@ export function mountHomeSwipeFeed(documentObject, windowObject = globalThis) {
       renderPublicEmptyStatePanel(documentObject, emptyPanel, {
         message: PUBLIC_HOME_SWIPE_EMPTY_MESSAGE,
         summary: PUBLIC_HOME_SWIPE_EMPTY_SUMMARY,
-        ctaHref: '/polls/new?live=1',
+        ctaHref: '/polls/new',
         ctaLabel: PUBLIC_HOME_SWIPE_EMPTY_CTA_LABEL,
       });
       setPanelVisible(emptyPanel, true);

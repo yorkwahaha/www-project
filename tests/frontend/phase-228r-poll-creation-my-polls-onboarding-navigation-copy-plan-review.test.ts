@@ -75,7 +75,7 @@ describe('Phase 228-R poll creation my polls onboarding navigation copy plan rev
     expect(createPollHtml).toContain('id="create-poll-page-lead"');
     expect(myPollsHtml).toContain('id="my-polls-page-lead"');
     expect(createPollHtml).toContain('展示用');
-    expect(myPollsHtml).toContain('?live=1');
+    expect(myPollsHtml).not.toContain('?live=1');
   });
 
   it('keeps demo vs live creator API paths unchanged', async () => {

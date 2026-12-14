@@ -102,12 +102,12 @@ describe('Phase 300 demo vs live boundary final review', () => {
         formValues: { title: '示範', description: '說明', options: ['甲', '乙'] },
       }).status,
     ).toBe('demo_static');
-    expect(createSource).toContain('parseLiveApiMode(search)');
+    expect(createSource).not.toContain('parseLiveApiMode');
     expect(createSource).toContain('submitCreatePollDemo');
     expect(createSource).toContain("fetchImpl('/creator/polls'");
     expect(createSource).toContain('ensureCreatorSessionForLiveMode');
-    expect(createHtml).toContain('?live=1');
-    expect(createHtml).toContain('展示模式');
+    expect(createHtml).not.toContain('?live=1');
+    expect(createHtml).toContain('實際建立問卷並儲存');
   });
 
   it('keeps my-polls demo shell separated from ?live=1 creator-owned APIs', async () => {
@@ -124,7 +124,7 @@ describe('Phase 300 demo vs live boundary final review', () => {
     expect(myPollsSource).toContain('/creator/polls');
     expect(myPollsSource).toContain('ensureCreatorSessionForLiveMode');
     expect(myPollsSource).not.toMatch(/\/users\/me/i);
-    expect(myPollsHtml).toContain('?live=1');
+    expect(myPollsHtml).not.toContain('?live=1');
     expect(myPollsHtml).not.toContain('creator_session');
   });
 

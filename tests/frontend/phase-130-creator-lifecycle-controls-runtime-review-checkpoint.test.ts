@@ -243,7 +243,7 @@ describe('Phase 130 creator lifecycle controls runtime review checkpoint', () =>
     expect(createPoll).toContain("flowContext: 'create'");
 
     expect(myPolls).toContain('renderCreatorLifecycleActions');
-    expect(myPolls).toContain('parseLiveApiMode');
+    expect(myPolls).not.toContain('parseLiveApiMode');
     expect(myPolls).toContain('ensureCreatorSessionForLiveMode');
     expect(myPolls).toContain("flowContext: 'manage'");
 

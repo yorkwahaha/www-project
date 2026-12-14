@@ -146,7 +146,7 @@ describe('Phase 203-R public MVP form accessibility / touch target polish plan r
     expect(createPoll.submitCreatePollDemo).toBeTypeOf('function');
     expect(createPollSource).toContain("fetchImpl('/creator/polls'");
     expect(createPollSource).toContain('submitCreatePollDemo');
-    expect(createPollSource).toContain('useLiveApi');
+    expect(createPollSource).not.toContain('useLiveApi');
     expect(createPollSource).toContain('ensureCreatorSessionForLiveMode');
   });
 

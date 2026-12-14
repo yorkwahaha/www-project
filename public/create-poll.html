@@ -33,13 +33,13 @@
         aria-label="發起說明"
       >
         <p class="mvp-mock-banner" id="create-poll-page-banner" role="note">
-          目前為展示模式：此頁預設僅做欄位檢查，資料不會儲存。若要實際建立並管理問卷，請在網址加上 ?live=1（即時模式）。
+          此頁會實際建立問卷並儲存。建立前請先登入；未登入時送出將引導至登入頁。
         </p>
         <p class="mvp-meta" id="create-poll-live-mode-hint">
-          即時模式會實際建立問卷。建立成功後可至「我的問卷」管理、分享投票連結，或執行取消／結束收集／下架等狀態操作。
+          建立成功後可至「我的問卷」管理、分享投票連結，或執行取消／結束收集／下架等狀態操作。
         </p>
         <p class="mvp-meta" id="create-poll-my-polls-nav-hint">
-          建立問卷後，可到<a href="/my-polls?live=1">我的問卷</a>管理已建立的問卷、分享投票連結。
+          建立問卷後，可到<a href="/my-polls">我的問卷</a>管理已建立的問卷、分享投票連結。
         </p>
 
         <aside class="mvp-policy-panel mvp-policy-panel-compact" aria-label="發起須知">
@@ -149,7 +149,7 @@
               type="submit"
               class="mvp-btn-primary"
               aria-describedby="form-message"
-            >建立問卷（展示用，不儲存）</button>
+            >建立問卷</button>
           </div>
         </form>
       </div>

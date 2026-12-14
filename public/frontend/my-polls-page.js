@@ -1,7 +1,6 @@
 import {
   buildDemoResultPath,
   buildDemoVotePath,
-  parseLiveApiMode,
   showDemoOnlyFeedback,
 } from './public-mvp-demo.js';
 import {
@@ -269,12 +268,12 @@ export function syncMyPollsQuotaPanelCopy(documentObject) {
   body.replaceChildren();
   body.append(documentObject.createTextNode(PUBLIC_MY_POLLS_QUOTA_PANEL_LEAD));
   const createLink = documentObject.createElement('a');
-  createLink.href = '/polls/new?live=1';
+  createLink.href = '/polls/new';
   createLink.textContent = PUBLIC_CTA_GO_TO_CREATE_POLL_LIVE_LABEL;
   body.append(createLink);
   body.append(documentObject.createTextNode(PUBLIC_MY_POLLS_QUOTA_PANEL_MID));
   const myPollsLink = documentObject.createElement('a');
-  myPollsLink.href = '/my-polls?live=1&nav=logged-in-mock';
+  myPollsLink.href = '/my-polls?nav=logged-in-mock';
   myPollsLink.textContent = PUBLIC_CTA_GO_TO_MY_POLLS_LABEL;
   body.append(myPollsLink);
   body.append(documentObject.createTextNode(PUBLIC_MY_POLLS_QUOTA_PANEL_TAIL));
@@ -296,7 +295,7 @@ export function syncMyPollsOnboardingNavigationHints(documentObject) {
   navHint.replaceChildren();
   navHint.append(documentObject.createTextNode(PUBLIC_MY_POLLS_CREATE_POLL_NAV_HINT_LEAD));
   const createLink = documentObject.createElement('a');
-  createLink.href = '/polls/new?live=1';
+  createLink.href = '/polls/new';
   createLink.textContent = PUBLIC_CTA_GO_TO_CREATE_POLL_LIVE_LABEL;
   navHint.append(createLink);
   navHint.append(documentObject.createTextNode(PUBLIC_MY_POLLS_CREATE_POLL_NAV_HINT_TAIL));
@@ -314,17 +313,15 @@ export function wireMyPollsDemoPage(documentObject = globalThis.document) {
   mountSiteChrome(documentObject);
   syncMyPollsPageOnboardingCopy(documentObject);
 
-  const useLiveApi = parseLiveApiMode(documentObject.defaultView?.location?.search ?? '');
+  // Live-first (batch 14B): the live manage panel always mounts; the mock
+  // dashboard below stays as a hidden preview until 14C retires it.
+  // Legacy ?live=1 links keep working but no longer gate behavior.
   const mockWrap = documentObject.querySelector('.mvp-dash-table-wrap');
   if (mockWrap) {
     mockWrap.setAttribute('data-mock-dashboard', 'true');
-    if (useLiveApi) {
-      mockWrap.setAttribute('aria-hidden', 'true');
-    }
+    mockWrap.setAttribute('aria-hidden', 'true');
   }
-  if (useLiveApi) {
-    void mountLiveCreatorManagePanel(documentObject);
-  }
+  void mountLiveCreatorManagePanel(documentObject);
 
   const table = documentObject.querySelector('.mvp-dash-table tbody');
   if (!table) {
@@ -463,7 +460,7 @@ function renderCreatorPollsEmptyState(host, documentObject) {
   renderPublicEmptyStatePanel(documentObject, host, {
     message: MY_POLLS_EMPTY_MESSAGE,
     summary: MY_POLLS_EMPTY_SUMMARY,
-    ctaHref: '/polls/new?live=1',
+    ctaHref: '/polls/new',
     ctaLabel: PUBLIC_CTA_GO_TO_CREATE_POLL_LIVE_LABEL,
     ctaClassName: 'mvp-action-link',
   });

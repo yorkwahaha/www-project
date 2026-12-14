@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
   E2E_ADMIN_TOKEN,
-  E2E_BASE_URL,
   E2E_USER_DISPLAY_NAME,
   E2E_USER_TOKEN,
 } from './env.js';
@@ -30,27 +29,23 @@ test('production registration, login, poll, paused voting, sessions, and abuse q
   await page.click('#login-shell-submit');
   await expect(page.locator('#site-header')).toContainText(E2E_USER_DISPLAY_NAME);
 
-  // Create a poll through the production creator API (Bearer identity).
-  const createResponse = await page.request.post('/creator/polls', {
-    headers: {
-      Authorization: `Bearer ${E2E_USER_TOKEN}`,
-      Origin: E2E_BASE_URL,
-    },
-    data: {
-      title: 'E2E production poll',
-      description: 'Created by the Playwright production flow.',
-      category: 'general',
-      options: ['Alpha', 'Beta'],
-      eligible_rule_id: null,
-      closes_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-      publish: true,
-      final_review_declared: true,
-    },
+  // Create a poll through the browser UI (live-first default, no ?live=1).
+  await page.goto('/polls/new');
+  await page.fill('#poll-title', 'E2E production poll');
+  await page.fill('#poll-description', 'Created by the Playwright production flow.');
+  await page.fill('#poll-option-1', 'Alpha');
+  await page.fill('#poll-option-2', 'Beta');
+  await page.check('#poll-final-review');
+  await page.click('#create-poll-submit');
+  await expect(page.locator('#success-panel')).toBeVisible();
+  const pollId = await page.evaluate(() => {
+    const links = [...document.querySelectorAll('#success-panel a')].map(
+      (anchor) => anchor.getAttribute('href') ?? '',
+    );
+    const href = links.find((value) => /\/vote\/[0-9a-f-]{36}/i.test(value));
+    return href?.match(/[0-9a-f-]{36}/i)?.[0] ?? null;
   });
-  expect(createResponse.status()).toBe(201);
-  const created = (await createResponse.json()) as { poll_id: string };
-  expect(created.poll_id).toMatch(/^[0-9a-f-]{36}$/i);
-  const pollId = created.poll_id;
+  expect(pollId).toMatch(/^[0-9a-f-]{36}$/i);
 
   // Voting is paused at the app entry: page and both vote APIs return 503
   // before any body/auth handling.

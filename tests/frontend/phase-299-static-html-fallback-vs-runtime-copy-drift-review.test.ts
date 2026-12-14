@@ -96,7 +96,7 @@ describe('Phase 299 static HTML fallback vs runtime copy drift review', () => {
     expect(explore.EXPLORE_FEED_EMPTY_MESSAGE).toBe(PHASE_285_EMPTY_MESSAGE);
     expect(exploreHtml).toContain(PHASE_285_EMPTY_MESSAGE);
     expect(exploreHtml).toContain(PHASE_285_EMPTY_SUMMARY);
-    expect(exploreHtml).toContain('href="/polls/new?live=1"');
+    expect(exploreHtml).toContain('href="/polls/new"');
   });
 
   it('confirms Phase 287 login account-flow card static fallback matches PAGE_COPY', async () => {

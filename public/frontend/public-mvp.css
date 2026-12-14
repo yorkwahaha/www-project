@@ -413,10 +413,6 @@ button:disabled {
   font-size: 0.95rem;
 }
 
-#poll-description:empty {
-  display: none;
-}
-
 #poll-description {
   color: var(--mvp-muted);
 }

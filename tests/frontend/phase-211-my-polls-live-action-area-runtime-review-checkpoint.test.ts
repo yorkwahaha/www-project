@@ -119,7 +119,7 @@ describe('Phase 211 my-polls live action area runtime review checkpoint', () => 
       credentials: 'same-origin',
     });
     expect(myPollsSource).toContain('ensureCreatorSessionForLiveMode');
-    expect(myPollsSource).toMatch(/if \(useLiveApi\) \{[\s\S]*mountLiveCreatorManagePanel/);
+    expect(myPollsSource).toContain('void mountLiveCreatorManagePanel(documentObject)');
     expect(myPollsSource).not.toMatch(FORBIDDEN_STORAGE);
   });
 

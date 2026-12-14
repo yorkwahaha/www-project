@@ -72,6 +72,7 @@
 - [x] 暗色模式：`prefers-color-scheme: dark` token 覆寫（puppeteer 真裝置模擬驗證明暗兩版）
 - [x] Favicon：`public/favicon.svg`＋14 頁 link＋路由；搜尋鈕 inline SVG icon
 - [x] 375px 溢位巡檢：量測確認無溢位元素（先前 `--window-size` 截圖裁切為最小寬度假象，已用真模擬釐清）；430px 以下 actions 獨佔一行
+- [x] 第六批：底部 tab 列（見 `6611ccf`；橫幅停用、demo 列隱藏、lead 精簡、FAQ 新增隱私問答、窄欄 feed＋漸層 pill；17 個文案 guard 隨改版更新）
 
 ## 第四批工作範圍（2026-12-14 續）
 
@@ -107,3 +108,4 @@
 - 第二批 commits（未 push）：`5daeb93` Admin 決策 UI、`2b0c05f` Feed 搜尋，及本交接更新。
 - 2026-12-14 第三批驗證：migrate 至 018 後 `test:integration` 27 檔 117 通過；`npm test` **637 檔 3,200 通過、0 跳過**；typecheck、`check:frontend`（40 檔）exit 0。備份腳本容器實跑＋`pg_restore --list` 驗證通過；一次性容器/網路/備份目錄已清理。CI 待首次 push 驗證。
 - 第三批 commits（未 push）：`28c2088` category+index、`a97a4ce` Admin 建立申請、`e39c446` 語法檢查+備份，及本交接更新。
+- 2026-12-14 第六批驗證：`npm test` **641 檔 3,214 通過、0 跳過**；typecheck、`check:frontend` exit 0。Puppeteer 真模擬改版前後比對（375 明暗＋1280 桌面）逐頁目視通過：橫幅/demo 列消失、底部 tab＋FAB 到位、feed 窄欄單欄、桌面 tab 列正確隱藏。

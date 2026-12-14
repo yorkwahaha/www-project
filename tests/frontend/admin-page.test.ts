@@ -185,6 +185,61 @@ describe('admin audit page module', () => {
     expect(buttons[0].textContent).toBe('套用更正');
   });
 
+  it('creates correction requests via normal and suspended endpoints', async () => {
+    const page = await loadModule(ADMIN_PAGE_JS);
+    page.setAdminToken('test-admin-token');
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ request_id: 'req-new', status: 'pending' }),
+    }));
+
+    await page.createCorrectionRequest(
+      {
+        pollId: '11111111-1111-4111-8111-111111111111',
+        correctionTargetField: 'title',
+        proposedText: 'Fixed Title',
+        reason: 'clear typo',
+      },
+      { fetchImpl },
+    );
+    const [normalUrl, normalOptions] = fetchImpl.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(normalUrl).toBe('/admin/correction-requests');
+    expect(normalOptions.method).toBe('POST');
+    expect(JSON.parse(String(normalOptions.body))).toEqual({
+      poll_id: '11111111-1111-4111-8111-111111111111',
+      correction_target_field: 'title',
+      proposed_text: 'Fixed Title',
+      reason: 'clear typo',
+    });
+
+    await page.createCorrectionRequest(
+      {
+        pollId: '11111111-1111-4111-8111-111111111111',
+        correctionTargetField: 'option_text',
+        correctionTargetId: '22222222-2222-4222-8222-222222222222',
+        proposedText: 'Fixed Option',
+        reason: 'clear typo on suspended poll',
+        suspended: true,
+      },
+      { fetchImpl },
+    );
+    const [suspendedUrl, suspendedOptions] = fetchImpl.mock.calls[1] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(suspendedUrl).toBe('/admin/suspended-correction-requests');
+    expect(JSON.parse(String(suspendedOptions.body))).toEqual(
+      expect.objectContaining({
+        correction_target_field: 'option_text',
+        correction_target_id: '22222222-2222-4222-8222-222222222222',
+      }),
+    );
+    page.clearAdminToken();
+  });
+
   it('serves GET /admin and its module script', async () => {
     const server = createHttpServer({
       pollService: createPollService(createInMemoryPollRepository()),

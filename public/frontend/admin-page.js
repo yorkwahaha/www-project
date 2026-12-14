@@ -94,6 +94,42 @@ export async function applyCorrection(
   return response.json();
 }
 
+export async function createCorrectionRequest(
+  {
+    pollId,
+    correctionTargetField,
+    correctionTargetId,
+    proposedText,
+    reason,
+    suspended = false,
+  } = {},
+  { fetchImpl = globalThis.fetch } = {},
+) {
+  const path = suspended
+    ? '/admin/suspended-correction-requests'
+    : '/admin/correction-requests';
+  const body = {
+    poll_id: pollId,
+    correction_target_field: correctionTargetField,
+    proposed_text: proposedText,
+    reason,
+  };
+  if (correctionTargetId) {
+    body.correction_target_id = correctionTargetId;
+  }
+  const response = await fetchImpl(path, {
+    method: 'POST',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw new Error('Unable to create correction request');
+  }
+  return response.json();
+}
+
 export function renderCorrectionAudit(root, auditList, { onReview } = {}) {
   root.replaceChildren();
   const items = Array.isArray(auditList?.items) ? auditList.items : [];
@@ -253,6 +289,30 @@ export async function bootstrapAdminPage({
       list.replaceChildren();
       list.hidden = true;
       status.textContent = '無法載入稽核佇列，請確認憑證後再試。';
+    }
+  });
+
+  const createForm = documentObject.getElementById('admin-create-form');
+  createForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const read = (id) => documentObject.getElementById(id)?.value?.trim() ?? '';
+    status.textContent = '建立中…';
+    try {
+      const created = await createCorrectionRequest(
+        {
+          pollId: read('admin-create-poll-id'),
+          correctionTargetField: read('admin-create-target-field') || 'title',
+          correctionTargetId: read('admin-create-target-id'),
+          proposedText: read('admin-create-proposed-text'),
+          reason: read('admin-create-reason'),
+          suspended: Boolean(documentObject.getElementById('admin-create-suspended')?.checked),
+        },
+        { fetchImpl },
+      );
+      status.textContent = `已建立申請：${created.request_id ?? ''}`;
+      await refreshList();
+    } catch {
+      status.textContent = '建立失敗，請確認問卷 ID 與更正內容後再試。';
     }
   });
 

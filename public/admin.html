@@ -29,6 +29,29 @@
 
       <section id="admin-review-panel" aria-label="審查內容" hidden></section>
 
+      <form id="admin-create-form">
+        <h2>建立校正申請</h2>
+        <label for="admin-create-poll-id">問卷 ID</label>
+        <input id="admin-create-poll-id" type="text" autocomplete="off" required>
+        <label for="admin-create-target-field">更正欄位</label>
+        <select id="admin-create-target-field">
+          <option value="title">title</option>
+          <option value="description">description</option>
+          <option value="option_text">option_text</option>
+        </select>
+        <label for="admin-create-target-id">更正目標 ID（僅 option_text 需要）</label>
+        <input id="admin-create-target-id" type="text" autocomplete="off">
+        <label for="admin-create-proposed-text">提議文字（錯字更正，不改語意）</label>
+        <textarea id="admin-create-proposed-text" required></textarea>
+        <label for="admin-create-reason">理由</label>
+        <textarea id="admin-create-reason" required></textarea>
+        <label>
+          <input id="admin-create-suspended" type="checkbox">
+          停權問卷校正（suspended → correction_pending，僅限錯字造成誤判外觀）
+        </label>
+        <button type="submit">建立申請</button>
+      </form>
+
       <form id="admin-decision-form" hidden>
         <fieldset>
           <legend>我的決定（獨立盲審，定案前看不到他人決定）</legend>

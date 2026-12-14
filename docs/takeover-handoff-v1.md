@@ -45,6 +45,12 @@
 - C. 前端語法檢查腳本（零依賴 `node --check` 全 public JS）＋CI 步驟。
 - D. 備份腳本（pg_dump custom＋保留清理，dry-run 參數），盡可能實跑驗證。
 
+第三批進度：
+- [x] A. Feed category 篩選＋pg_trgm index（`28c2088`；migration 018 已在 PG 實跑，rollback = DROP INDEX 三條）
+- [x] B. Admin 建立校正申請 UI（`a97a4ce`）
+- [x] C. 前端語法檢查＋CI 步驟（`e39c446`，40 檔通過）
+- [x] D. 備份腳本（`e39c446`；容器網路實跑產生 82KB dump，pg_restore --list 驗證 176 TOC entries）
+
 ## 進度紀錄
 
 - [x] 工作樹分包提交（`2dce012` gitignore、`cab0ab1` R5 包；未 push）
@@ -68,3 +74,5 @@
 - 本批 commits（未 push）：`2dce012` gitignore、`cab0ab1` R5 包、`4163223` skipped 清理、`302c52c` Spread Score、`95d9fef` 營運腳本、`d9ee0ae` 部署骨架、`03ac032` Admin 頁，及本交接更新。
 - 2026-12-14 第二批驗證：Docker（postgres:17-alpine disposable @55439）實跑 migrate 001–017、F05 稽核 0 findings、purge dry-run/apply 對合成過期 session 計數與刪除正確；`test:integration` 27 檔 117 通過；`docker build` 成功，production 容器 smoke 中 health/ready、`GET /polls/feed?q=`、`/admin` 皆 200，正式票維持 503。最終 `npm test` **635 檔 3,192 通過、0 跳過**。CI workflow 待首次 push 驗證（未 push）。
 - 第二批 commits（未 push）：`5daeb93` Admin 決策 UI、`2b0c05f` Feed 搜尋，及本交接更新。
+- 2026-12-14 第三批驗證：migrate 至 018 後 `test:integration` 27 檔 117 通過；`npm test` **637 檔 3,200 通過、0 跳過**；typecheck、`check:frontend`（40 檔）exit 0。備份腳本容器實跑＋`pg_restore --list` 驗證通過；一次性容器/網路/備份目錄已清理。CI 待首次 push 驗證。
+- 第三批 commits（未 push）：`28c2088` category+index、`a97a4ce` Admin 建立申請、`e39c446` 語法檢查+備份，及本交接更新。

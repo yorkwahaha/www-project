@@ -14,6 +14,57 @@ async function loadModule(relativePath: string) {
   return import(/* @vite-ignore */ url);
 }
 
+type FakeElement = {
+  tagName: string;
+  className: string;
+  textContent: string;
+  type: string;
+  hidden: boolean;
+  children: FakeElement[];
+  listeners: Record<string, Array<() => void>>;
+  ownerDocument: { createElement: (tag: string) => FakeElement };
+  append: (...nodes: FakeElement[]) => void;
+  replaceChildren: () => void;
+  addEventListener: (name: string, fn: () => void) => void;
+};
+
+function fakeDocument() {
+  const createElement = (tag: string): FakeElement => {
+    const element: FakeElement = {
+      tagName: tag,
+      className: '',
+      textContent: '',
+      type: '',
+      hidden: false,
+      children: [],
+      listeners: {},
+      ownerDocument: { createElement },
+      append: (...nodes: FakeElement[]) => {
+        element.children.push(...nodes);
+      },
+      replaceChildren: () => {
+        element.children = [];
+      },
+      addEventListener: (name: string, fn: () => void) => {
+        (element.listeners[name] ??= []).push(fn);
+      },
+    };
+    return element;
+  };
+  return { createElement };
+}
+
+function collectText(element: FakeElement): string {
+  return [element.textContent, ...element.children.map(collectText)].join('\n');
+}
+
+function collectButtons(element: FakeElement): FakeElement[] {
+  return [
+    ...(element.tagName === 'button' ? [element] : []),
+    ...element.children.flatMap(collectButtons),
+  ];
+}
+
 describe('admin audit page module', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -49,6 +100,89 @@ describe('admin audit page module', () => {
     expect(source).not.toContain('indexedDB');
     expect(source).not.toContain('innerHTML');
     expect(source).toContain('pagehide');
+  });
+
+  it('loads review context and submits a blind decision', async () => {
+    const page = await loadModule(ADMIN_PAGE_JS);
+    page.setAdminToken('test-admin-token');
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ request_id: 'req-1' }),
+    }));
+
+    await page.loadReviewContext('req-1', { fetchImpl });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/admin/correction-requests/req-1/review-context',
+      expect.objectContaining({ method: 'GET', credentials: 'omit' }),
+    );
+
+    await page.submitCorrectionDecision(
+      'req-1',
+      { decision: 'approve', reasonCode: 'TYPO_OK', reasonText: 'clear typo' },
+      { fetchImpl },
+    );
+    const [url, options] = fetchImpl.mock.calls[1] as unknown as [string, RequestInit];
+    expect(url).toBe('/admin/correction-requests/req-1/decisions');
+    expect(options.method).toBe('POST');
+    expect(JSON.parse(String(options.body))).toEqual({
+      decision: 'approve',
+      reason_code: 'TYPO_OK',
+      reason_text: 'clear typo',
+    });
+
+    page.clearAdminToken();
+  });
+
+  it('applies via the suspended endpoint only for correction_pending polls', async () => {
+    const page = await loadModule(ADMIN_PAGE_JS);
+    page.setAdminToken('test-admin-token');
+    const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => ({}) }));
+
+    await page.applyCorrection('req-1', { suspended: true }, { fetchImpl });
+    await page.applyCorrection('req-2', { suspended: false }, { fetchImpl });
+
+    expect(fetchImpl.mock.calls[0][0]).toBe(
+      '/admin/suspended-correction-requests/req-1/apply',
+    );
+    expect(fetchImpl.mock.calls[1][0]).toBe('/admin/correction-requests/req-2/apply');
+    page.clearAdminToken();
+  });
+
+  it('renders blind state without counts and shows apply only when approved', async () => {
+    const page = await loadModule(ADMIN_PAGE_JS);
+    const doc = fakeDocument();
+    const panel = doc.createElement('section');
+
+    page.renderReviewContext(panel, {
+      request_id: 'req-1',
+      request_status: 'pending',
+      poll_status: 'active',
+      correction_target_field: 'title',
+      original_text: 'Before',
+      proposed_text: 'After',
+      valid_until: '2026-06-08T00:00:00.000Z',
+      viewer_has_submitted: false,
+      decision_summary: { state: 'pending_blind' },
+    }, { onApply: () => undefined });
+    const blindText = collectText(panel);
+    expect(blindText).toContain('盲審中');
+    expect(blindText).toContain('Before');
+    expect(collectButtons(panel)).toHaveLength(0);
+
+    page.renderReviewContext(panel, {
+      request_id: 'req-1',
+      request_status: 'approved',
+      poll_status: 'active',
+      correction_target_field: 'title',
+      original_text: 'Before',
+      proposed_text: 'After',
+      valid_until: '2026-06-08T00:00:00.000Z',
+      viewer_has_submitted: true,
+      decision_summary: { state: 'pending_blind' },
+    }, { onApply: () => undefined });
+    const buttons = collectButtons(panel);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].textContent).toBe('套用更正');
   });
 
   it('serves GET /admin and its module script', async () => {

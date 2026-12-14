@@ -1,7 +1,10 @@
-// Minimal read-only admin correction-audit page.
+// Admin correction console (read + blind decision + apply).
 // The admin bearer token lives only in this module's memory for the
 // current page view. It is never written to storage, cookies, or URLs,
 // and is cleared on pagehide. All API output is rendered via textContent.
+// Blindness is enforced by the API: review context never exposes another
+// admin's decision before finalization, and this page only renders the
+// decision summary once the server reports a finalized state.
 
 let adminToken = '';
 
@@ -13,13 +16,16 @@ export function clearAdminToken() {
   adminToken = '';
 }
 
-export async function loadCorrectionAudit({ token, fetchImpl = globalThis.fetch } = {}) {
-  const effectiveToken = token ?? adminToken;
+function authHeaders(extra = {}) {
+  return { Authorization: `Bearer ${adminToken}`, ...extra };
+}
+
+export async function loadCorrectionAudit({ fetchImpl = globalThis.fetch } = {}) {
   const response = await fetchImpl('/admin/correction-audit', {
     method: 'GET',
     credentials: 'omit',
     cache: 'no-store',
-    headers: { Authorization: `Bearer ${effectiveToken}` },
+    headers: authHeaders(),
   });
   if (!response.ok) {
     throw new Error('Unable to load correction audit');
@@ -27,7 +33,68 @@ export async function loadCorrectionAudit({ token, fetchImpl = globalThis.fetch 
   return response.json();
 }
 
-export function renderCorrectionAudit(root, auditList) {
+export async function loadReviewContext(requestId, { fetchImpl = globalThis.fetch } = {}) {
+  const response = await fetchImpl(
+    `/admin/correction-requests/${encodeURIComponent(requestId)}/review-context`,
+    {
+      method: 'GET',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: authHeaders(),
+    },
+  );
+  if (!response.ok) {
+    throw new Error('Unable to load review context');
+  }
+  return response.json();
+}
+
+export async function submitCorrectionDecision(
+  requestId,
+  { decision, reasonCode, reasonText } = {},
+  { fetchImpl = globalThis.fetch } = {},
+) {
+  const body = { decision, reason_code: reasonCode };
+  if (reasonText) {
+    body.reason_text = reasonText;
+  }
+  const response = await fetchImpl(
+    `/admin/correction-requests/${encodeURIComponent(requestId)}/decisions`,
+    {
+      method: 'POST',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body),
+    },
+  );
+  if (!response.ok) {
+    throw new Error('Unable to submit decision');
+  }
+  return response.json();
+}
+
+export async function applyCorrection(
+  requestId,
+  { suspended = false } = {},
+  { fetchImpl = globalThis.fetch } = {},
+) {
+  const path = suspended
+    ? `/admin/suspended-correction-requests/${encodeURIComponent(requestId)}/apply`
+    : `/admin/correction-requests/${encodeURIComponent(requestId)}/apply`;
+  const response = await fetchImpl(path, {
+    method: 'POST',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: authHeaders(),
+  });
+  if (!response.ok) {
+    throw new Error('Unable to apply correction');
+  }
+  return response.json();
+}
+
+export function renderCorrectionAudit(root, auditList, { onReview } = {}) {
   root.replaceChildren();
   const items = Array.isArray(auditList?.items) ? auditList.items : [];
   if (items.length === 0) {
@@ -57,7 +124,52 @@ export function renderCorrectionAudit(root, auditList) {
     if (item.has_public_notice) {
       appendText(article, 'p', '已有公開通知', 'governance-event-emergency');
     }
+    if (onReview && (item.request_status === 'pending' || item.request_status === 'approved')) {
+      const button = root.ownerDocument.createElement('button');
+      button.type = 'button';
+      button.textContent = '檢視 / 審查';
+      button.addEventListener('click', () => onReview(item.request_id));
+      article.append(button);
+    }
     root.append(article);
+  }
+}
+
+export function renderReviewContext(panel, context, { onApply } = {}) {
+  panel.replaceChildren();
+  const doc = panel.ownerDocument;
+  panel.hidden = false;
+
+  appendText(panel, 'p', `狀態：${context.request_status ?? ''}`, 'governance-event-action');
+  appendText(panel, 'p', `問卷狀態：${context.poll_status ?? ''}`, 'governance-event-poll');
+  appendText(
+    panel,
+    'p',
+    `更正欄位：${context.correction_target_field ?? ''}`,
+    'governance-event-rule',
+  );
+  appendText(panel, 'p', `原文：${context.original_text ?? ''}`, 'governance-event-rule');
+  appendText(panel, 'p', `提議：${context.proposed_text ?? ''}`, 'governance-event-rule');
+  appendText(panel, 'p', `有效至：${context.valid_until ?? ''}`, 'governance-event-occurred-at');
+
+  const summary = context.decision_summary;
+  if (summary && summary.is_finalized === true) {
+    appendText(
+      panel,
+      'p',
+      `決定彙總：同意 ${summary.approve_count ?? 0}、不同意 ${summary.reject_count ?? 0}`,
+      'governance-event-action',
+    );
+  } else {
+    appendText(panel, 'p', '決定彙總：尚未定案（盲審中）', 'governance-event-action');
+  }
+
+  if (onApply && context.request_status === 'approved') {
+    const applyButton = doc.createElement('button');
+    applyButton.type = 'button';
+    applyButton.textContent = '套用更正';
+    applyButton.addEventListener('click', () => onApply(context));
+    panel.append(applyButton);
   }
 }
 
@@ -76,6 +188,8 @@ export async function bootstrapAdminPage({
   const input = documentObject.getElementById('admin-token-input');
   const status = documentObject.getElementById('admin-status');
   const list = documentObject.getElementById('admin-audit-list');
+  const panel = documentObject.getElementById('admin-review-panel');
+  const decisionForm = documentObject.getElementById('admin-decision-form');
   if (!form || !input || !status || !list) {
     return;
   }
@@ -86,18 +200,86 @@ export async function bootstrapAdminPage({
     input.value = '';
   });
 
+  let currentRequestId = '';
+  let currentContext = null;
+
+  async function refreshList() {
+    const auditList = await loadCorrectionAudit({ fetchImpl });
+    renderCorrectionAudit(list, auditList, { onReview: (id) => void openReview(id) });
+  }
+
+  async function openReview(requestId) {
+    currentRequestId = requestId;
+    status.textContent = '載入審查內容…';
+    try {
+      currentContext = await loadReviewContext(requestId, { fetchImpl });
+      if (panel) {
+        renderReviewContext(panel, currentContext, {
+          onApply: (context) => void handleApply(context),
+        });
+      }
+      if (decisionForm) {
+        decisionForm.hidden = !(
+          currentContext.request_status === 'pending' && !currentContext.viewer_has_submitted
+        );
+      }
+      status.textContent = '';
+    } catch {
+      status.textContent = '無法載入審查內容。';
+    }
+  }
+
+  async function handleApply(context) {
+    status.textContent = '套用中…';
+    try {
+      await applyCorrection(context.request_id, {
+        suspended: context.poll_status === 'correction_pending',
+      }, { fetchImpl });
+      status.textContent = '已套用。';
+      await refreshList();
+    } catch {
+      status.textContent = '套用失敗，問卷未變更。';
+    }
+  }
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     setAdminToken(input.value);
     status.textContent = '載入中…';
     try {
-      const auditList = await loadCorrectionAudit({ fetchImpl });
-      renderCorrectionAudit(list, auditList);
+      await refreshList();
       status.textContent = '';
     } catch {
       list.replaceChildren();
       list.hidden = true;
       status.textContent = '無法載入稽核佇列，請確認憑證後再試。';
+    }
+  });
+
+  decisionForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!currentRequestId) {
+      return;
+    }
+    const decision = documentObject.querySelector('input[name="admin-decision"]:checked')?.value;
+    const reasonCode = documentObject.getElementById('admin-reason-code')?.value?.trim();
+    const reasonText = documentObject.getElementById('admin-reason-text')?.value?.trim();
+    if (!decision || !reasonCode) {
+      status.textContent = '請選擇決定並填寫理由代碼。';
+      return;
+    }
+    status.textContent = '提交中…';
+    try {
+      await submitCorrectionDecision(
+        currentRequestId,
+        { decision, reasonCode, reasonText },
+        { fetchImpl },
+      );
+      status.textContent = '決定已提交。';
+      await openReview(currentRequestId);
+      await refreshList();
+    } catch {
+      status.textContent = '提交失敗，請再試一次。';
     }
   });
 }

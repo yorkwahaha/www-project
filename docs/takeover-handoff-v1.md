@@ -25,6 +25,14 @@
 - 生產身分系統選型（密碼/OIDC、Email、復原流程）— 需產品決策。
 - Follow/通知管道、搜尋、管理後台 UI 的完整實作 — 列入下一批候選（本批已完成最小 Admin 唯讀稽核頁 `/admin`；校正決策寫入 UI 仍待辦）。
 
+## 第二批工作範圍（2026-12-14 續）
+
+1. Admin 校正決策寫入 UI：`/admin` 頁加 review-context 檢視、獨立提交決定（approve/reject＋reason_code)、quorum 後套用。盲審由 API 強制，UI 不呈現他人決定。
+2. Feed 搜尋：`GET /polls/feed?q=` 標題/描述關鍵字（方向中立、搜尋字不入任何 log），explore 頁加搜尋輸入。
+3. 補驗上一批 PG 項目：嘗試啟動 Docker，實跑 F05 稽核/過期清理與 PG integration（環境不可用則如實註記）。
+
+仍不做：正式票重設計、生產身分選型、follow 通知（無管道決策）、RA production 開放（與停收政策連動）。
+
 ## 進度紀錄
 
 - [x] 工作樹分包提交（`2dce012` gitignore、`cab0ab1` R5 包；未 push）
@@ -42,5 +50,6 @@
 - 2026-12-14 F05 稽核＋過期清理腳本：`node --check` 雙雙通過；source-guard 5 測試通過（含無 DATABASE_URL 時 exit 1 的行為測試）。Docker daemon 未啟動，PG 實跑未執行，待 staging 補驗。
 - 2026-12-14 部署骨架：`docker-compose.yml` 與 CI YAML 經 python yaml 解析通過；`npm run ops:audit-f05` 無 DATABASE_URL 時正確 fail-closed。docker build / CI 實跑待環境驗證。
 - 2026-12-14 Admin 唯讀頁：新增 `/admin`＋`admin-page.js`（token 僅記憶體、pagehide 清除、textContent 渲染）；3 個測試通過。寫入型決策 UI 未做。
+- 2026-12-14 第二批 Admin 決策 UI：review-context 檢視、獨立提交決定、approved 後套用（correction_pending 走停權套用端點）；6 個測試通過。盲審由 API 強制，未定案不顯示計數。
 - 2026-12-14 最終驗證：`npm run typecheck` exit 0、`npm run build` exit 0、`npm run migrate:check` exit 0（17 檔）、`npm test` **633 檔 3,181 通過、0 跳過**（接手時 631 檔 3,172 通過 / 14 跳過）。PG integration 與 docker build 因 Docker daemon 未啟動未實跑。
 - 本批 commits（未 push）：`2dce012` gitignore、`cab0ab1` R5 包、`4163223` skipped 清理、`302c52c` Spread Score、`95d9fef` 營運腳本、`d9ee0ae` 部署骨架、`03ac032` Admin 頁，及本交接更新。

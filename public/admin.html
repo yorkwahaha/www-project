@@ -26,6 +26,21 @@
       <p id="admin-status" class="mvp-meta" role="status"></p>
 
       <section id="admin-audit-list" class="governance-event-list" aria-label="更正稽核佇列" hidden></section>
+
+      <section id="admin-review-panel" aria-label="審查內容" hidden></section>
+
+      <form id="admin-decision-form" hidden>
+        <fieldset>
+          <legend>我的決定（獨立盲審，定案前看不到他人決定）</legend>
+          <label><input type="radio" name="admin-decision" value="approve" required> 同意更正</label>
+          <label><input type="radio" name="admin-decision" value="reject"> 不同意</label>
+        </fieldset>
+        <label for="admin-reason-code">理由代碼</label>
+        <input id="admin-reason-code" type="text" autocomplete="off" required>
+        <label for="admin-reason-text">理由（選填）</label>
+        <input id="admin-reason-text" type="text" autocomplete="off">
+        <button type="submit">提交決定</button>
+      </form>
     </main>
     <script type="module" src="/frontend/public-mvp-layout.js"></script>
     <script type="module" src="/frontend/admin-page.js"></script>

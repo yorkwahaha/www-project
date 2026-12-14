@@ -1,0 +1,58 @@
+# Production-like local stack. Secrets come from the environment / .env;
+# defaults below are for local runs only and must be overridden in staging.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-www}
+      POSTGRES_DB: ${POSTGRES_DB:-www_project}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    ports:
+      - '127.0.0.1:${PG_PORT:-5433}:5432'
+    volumes:
+      - www-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-www} -d ${POSTGRES_DB:-www_project}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      PORT: '3000'
+      WWW_BIND_HOST: 0.0.0.0
+      DATABASE_URL: postgres://${POSTGRES_USER:-www}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-www_project}
+      # Operator-provisioned credentials (see docs/operator-invitation-runbook.md).
+      USER_AUTH_CREDENTIALS_JSON: ${USER_AUTH_CREDENTIALS_JSON:-}
+      ADMIN_AUTH_CREDENTIALS_JSON: ${ADMIN_AUTH_CREDENTIALS_JSON:-}
+    ports:
+      - '127.0.0.1:${PORT:-3000}:3000'
+    restart: unless-stopped
+
+  migrate:
+    build: .
+    profiles: ['migrate']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-www}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-www_project}
+    command: ['node', 'scripts/migrate.mjs']
+
+  scheduler:
+    build: .
+    profiles: ['scheduler']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-www}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-www_project}
+    command: ['node', 'dist/lifecycle-scheduler.js', '--limit', '100']
+
+volumes:
+  www-pgdata:

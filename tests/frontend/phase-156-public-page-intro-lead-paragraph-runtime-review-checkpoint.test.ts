@@ -60,7 +60,7 @@ describe('Phase 156 public page intro / lead paragraph runtime review checkpoint
     expect(publicUi.PUBLIC_PAGE_LEADS).toBe(publicUi.PUBLIC_PAGE_LEAD_PARAGRAPHS);
     expect(publicUi.PUBLIC_PAGE_INTRO_TEXTS.length).toBeGreaterThanOrEqual(20);
     expect(publicUi.PUBLIC_HOME_HERO_LEAD).toContain('收集中不公開票數');
-    expect(publicUi.PUBLIC_EXPLORE_PAGE_LEAD).toContain('不提供熱門、票數');
+    expect(publicUi.PUBLIC_EXPLORE_PAGE_LEAD).toBe('最新問卷，點一張去投票。');
     expect(publicUi.PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD).toContain('收集中不顯示票數');
     expect(publicUi.PUBLIC_RESULTS_COLLECTING_SUMMARY).toContain('不顯示總票數');
 
@@ -237,10 +237,10 @@ describe('Phase 156 public page intro / lead paragraph runtime review checkpoint
     const publicUi = await loadModule('public/frontend/public-mvp-ui.js');
 
     expect(publicUi.PUBLIC_HOME_HERO_LEAD).toContain('收集中不公開票數');
-    expect(publicUi.PUBLIC_EXPLORE_PAGE_LEAD).toContain('最近發布');
+    expect(publicUi.PUBLIC_EXPLORE_PAGE_LEAD).toBe('最新問卷，點一張去投票。');
     expect(publicUi.PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD).toContain('示範頁');
     expect(publicUi.PUBLIC_MY_POLLS_PAGE_LEAD).toContain('收集中看不到票數');
-    expect(publicUi.PUBLIC_CREATE_POLL_PAGE_LEAD).toContain('期中票數或百分比');
+    expect(publicUi.PUBLIC_CREATE_POLL_PAGE_LEAD).toBe('寫一句問題，加幾個選項就能發佈。');
     expect(publicUi.PUBLIC_VOTE_PAGE_REMINDER_LEAD).toContain('正式投票');
     expect(publicUi.PUBLIC_LOGIN_PAGE_LEAD_PRIMARY).toContain('註冊');
     expect(publicUi.PUBLIC_LOGIN_PAGE_LEAD_SECONDARY).toContain('已核准憑證');

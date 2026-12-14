@@ -131,7 +131,7 @@ describe('Phase 160 public static HTML shell copy alignment runtime review check
 
     expect(createPollHtml).toContain('href="/trust-levels"');
     expect(createPollHtml).toContain('href="/faq"');
-    expect(publicUi.PUBLIC_CREATE_POLL_PAGE_LEAD).toContain('收集中看不到期中票數或百分比');
+    expect(publicUi.PUBLIC_CREATE_POLL_PAGE_LEAD).toBe('寫一句問題，加幾個選項就能發佈。');
     expect(createPollHtml).toContain('id="create-poll-page-lead"');
     expect(createPollSource).not.toMatch(/mvp-form-hint-list|policy-panel-compact.*textContent/s);
   });

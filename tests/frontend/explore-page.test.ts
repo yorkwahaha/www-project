@@ -155,7 +155,7 @@ describe('explore page feed helpers', () => {
     const html = await readFile(join(process.cwd(), 'public/explore.html'), 'utf8');
     expect(html).toContain('data-explore-feed="freshness-only"');
     expect(html).toContain('/frontend/explore-page.js');
-    expect(html).toContain('不顯示');
+    expect(html).toContain('最新問卷，點一張去投票。');
     expect(html).toContain('目前沒有可瀏覽的公開問卷');
     expect(html).not.toContain('mvp-result-preview');
     expect(html).not.toContain('/vote/demo');

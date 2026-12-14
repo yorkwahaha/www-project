@@ -104,9 +104,9 @@ describe('Phase 128 static public pages copy privacy boundary review checkpoint'
     const results = await readFile(join(process.cwd(), 'public/results.html'), 'utf8');
     const vote = await readFile(join(process.cwd(), 'public/vote.html'), 'utf8');
 
-    expect(explore).toContain('不顯示');
-    expect(explore).toContain('票數或結果百分比');
-    expect(explore).toContain('不提供熱門、票數、個人化或榜單排序');
+    // Batch 6: lead copy moved to /faq; explore keeps only the short lead.
+    expect(explore).toContain('最新問卷，點一張去投票。');
+    expect(explore).toContain('href="/faq"');
 
     expect(myPolls).toContain('收集中看不到票數');
     expect(myPolls).toContain('範例');

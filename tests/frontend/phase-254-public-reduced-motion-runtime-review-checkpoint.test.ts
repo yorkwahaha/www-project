@@ -60,7 +60,11 @@ function cssBeforePhase253(css: string) {
 }
 
 function phase253Block(css: string) {
-  return css.slice(css.indexOf('Phase 253'));
+  const start = css.indexOf('Phase 253');
+  // Batch 6 appended a separate mobile-app-shell section after the
+  // Phase 253 block; keep this review scoped to the Phase 253 block only.
+  const end = css.indexOf('Mobile app shell', start);
+  return end === -1 ? css.slice(start) : css.slice(start, end);
 }
 
 async function loadModule(relativePath: string) {

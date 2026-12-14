@@ -273,7 +273,7 @@ describe('frontend static routes', () => {
       expect(pageBody).toContain('/frontend/public-mvp.css');
       expect(pageBody).toContain('/frontend/explore-page.js');
       expect(pageBody).toContain('id="explore-feed-list"');
-      expect(pageBody).toContain('票數或結果百分比');
+      expect(pageBody).toContain('最新問卷，點一張去投票。');
       expect(pageBody).not.toMatch(/option_id|shard_id|vote_token|personalization|mvp-result-preview/i);
       expect(script.status).toBe(200);
       expect(script.headers.get('content-type')).toContain('text/javascript');

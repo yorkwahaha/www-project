@@ -419,6 +419,99 @@ function hidePublicPreviewLinkLists(documentObject, demoChromeAllowed) {
   }
 }
 
+const TAB_BAR_SVG_NS = 'http://www.w3.org/2000/svg';
+
+function createTabIcon(doc, shapes) {
+  if (typeof doc.createElementNS !== 'function') {
+    return null;
+  }
+  const svg = doc.createElementNS(TAB_BAR_SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '22');
+  svg.setAttribute('height', '22');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [tag, attrs] of shapes) {
+    const shape = doc.createElementNS(TAB_BAR_SVG_NS, tag);
+    for (const [name, value] of Object.entries(attrs)) {
+      shape.setAttribute(name, value);
+    }
+    svg.append(shape);
+  }
+  return svg;
+}
+
+const TAB_BAR_ITEMS = [
+  {
+    key: 'home',
+    href: '/',
+    label: '首頁',
+    icon: [['path', { d: 'M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5' }]],
+  },
+  {
+    key: 'explore',
+    href: '/explore',
+    label: '探索',
+    icon: [
+      ['circle', { cx: '11', cy: '11', r: '7' }],
+      ['path', { d: 'm20 20-3.8-3.8' }],
+    ],
+  },
+  {
+    key: 'create',
+    href: '/polls/new',
+    label: '建立',
+    fab: true,
+    icon: [['path', { d: 'M12 5v14M5 12h14' }]],
+  },
+  {
+    key: 'my-polls',
+    href: '/my-polls',
+    label: '我的',
+    icon: [
+      ['circle', { cx: '12', cy: '8', r: '4' }],
+      ['path', { d: 'M4 21c1.5-4 5-6 8-6s6.5 2 8 6' }],
+    ],
+  },
+];
+
+export function renderBottomTabBar(documentObject, activeKey) {
+  if (!documentObject?.body || typeof documentObject.body.append !== 'function') {
+    return null;
+  }
+  if (documentObject.querySelector?.('.mvp-tabbar')) {
+    return null;
+  }
+  if (typeof documentObject.createElement !== 'function') {
+    return null;
+  }
+  const nav = documentObject.createElement('nav');
+  nav.className = 'mvp-tabbar';
+  nav.setAttribute('aria-label', '主要導覽');
+  for (const item of TAB_BAR_ITEMS) {
+    const link = documentObject.createElement('a');
+    link.className = item.fab ? 'mvp-tabbar-item mvp-tabbar-fab' : 'mvp-tabbar-item';
+    link.href = item.href;
+    if (item.key === activeKey) {
+      link.setAttribute('aria-current', 'page');
+    }
+    const icon = createTabIcon(documentObject, item.icon);
+    if (icon) {
+      link.append(icon);
+    }
+    const label = documentObject.createElement('span');
+    label.textContent = item.label;
+    link.append(label);
+    nav.append(link);
+  }
+  documentObject.body.append(nav);
+  return nav;
+}
+
 export function mountSiteChrome(documentObject, options = {}) {
   const search =
     typeof documentObject.defaultView?.location?.search === 'string'
@@ -470,22 +563,26 @@ export function mountSiteChrome(documentObject, options = {}) {
       })();
     }
   }
-  const navMode = header
-    ? resolveDemoNavMode(header, demoChromeAllowed ? search : '', hostname)
-    : demoChromeAllowed
-      ? parseDemoNavMode(search) ?? 'guest'
-      : 'guest';
-  const main = documentObject.getElementById('main-content');
-  if (
-    main &&
-    !elementHasClass(main, 'mvp-login-shell') &&
-    main.dataset?.authBanner !== 'off'
-  ) {
-    renderAuthStateBanner(main, navMode);
-  }
+  // Auth guidance lives on the login page and FAQ; public pages stay clean.
   enhanceDemoNavSwitch(documentObject);
   hidePublicPreviewLinkLists(documentObject, demoChromeAllowed);
   mountSiteFooter(documentObject);
+  const pathname =
+    typeof documentObject.defaultView?.location?.pathname === 'string'
+      ? documentObject.defaultView.location.pathname
+      : '';
+  const tabActiveByPath = {
+    '/': 'home',
+    '/explore': 'explore',
+    '/polls/new': 'create',
+    '/my-polls': 'my-polls',
+    '/profile': 'my-polls',
+  };
+  const tabActive =
+    tabActiveByPath[pathname] ??
+    ({ home: 'home', explore: 'explore', create: 'create' }[header?.dataset?.active ?? ''] ??
+      '');
+  renderBottomTabBar(documentObject, tabActive);
 }
 
 if (typeof document !== 'undefined') {

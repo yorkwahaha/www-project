@@ -41,8 +41,7 @@ export const PUBLIC_HOME_SWIPE_RETRY_LABEL = '重新載入';
 export const PUBLIC_HOME_SWIPE_LOAD_MORE_LABEL = '載入更多';
 export const PUBLIC_HOME_SWIPE_EXPLORE_FALLBACK_LABEL = '改用列表瀏覽';
 
-export const PUBLIC_EXPLORE_PAGE_LEAD =
-  '依最近發布顯示目前可公開探索、仍在收集中的問卷。不提供熱門、票數、個人化或榜單排序；列表亦不顯示票數或結果百分比。';
+export const PUBLIC_EXPLORE_PAGE_LEAD = '最新問卷，點一張去投票。';
 
 export const PUBLIC_REGISTRATION_PAGE_BANNER_BODY =
   '正式註冊表單已開放：送出顯示名稱、出生年月、目前主要居住地與已核准憑證。註冊完成後請前往登入頁；不會自動登入，也不會自動建立瀏覽器工作階段。';
@@ -87,8 +86,7 @@ export const PUBLIC_PROFILE_PAGE_LEAD =
 export const PUBLIC_MY_POLLS_PAGE_LEAD =
   '在此瀏覽並管理你透過本站台建立流程所建立的問卷。收集中看不到票數；鎖定期內無法下架、修改或刪除。';
 
-export const PUBLIC_CREATE_POLL_PAGE_LEAD =
-  '在此建立並發布問卷。發布後無法在此修改題目或選項；收集中看不到期中票數或百分比。';
+export const PUBLIC_CREATE_POLL_PAGE_LEAD = '寫一句問題，加幾個選項就能發佈。';
 
 export const PUBLIC_CREATE_POLL_PAGE_BANNER_BODY =
   '目前為展示模式：此頁預設僅做欄位檢查，資料不會儲存。若要實際建立並管理問卷，請在網址加上 ?live=1（即時模式）。';

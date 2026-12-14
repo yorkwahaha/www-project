@@ -48,7 +48,7 @@ describe('Phase 229 poll creation my polls onboarding navigation copy runtime', 
     expect(ui.PUBLIC_CREATOR_ONBOARDING_MESSAGES).toContain(
       ui.PUBLIC_CREATOR_CREATE_SUCCESS_MANAGE_HINT,
     );
-    expect(ui.PUBLIC_CREATE_POLL_PAGE_LEAD).toContain('收集中看不到期中票數或百分比');
+    expect(ui.PUBLIC_CREATE_POLL_PAGE_LEAD).toBe('寫一句問題，加幾個選項就能發佈。');
     expect(ui.PUBLIC_CREATE_POLL_PAGE_BANNER_BODY).toContain('?live=1');
     expect(ui.PUBLIC_CREATE_POLL_PAGE_BANNER_BODY).toContain('不會儲存');
     expect(ui.PUBLIC_MY_POLLS_PAGE_LEAD).toContain('收集中看不到票數');
@@ -217,7 +217,7 @@ describe('Phase 229 poll creation my polls onboarding navigation copy runtime', 
     expect(createPollHtml).toContain('id="create-poll-live-mode-hint"');
     expect(createPollHtml).toContain('id="create-poll-my-polls-nav-hint"');
     expect(createPollHtml).toContain('id="create-poll-page-lead"');
-    expect(ui.PUBLIC_CREATE_POLL_PAGE_LEAD).toContain('期中票數或百分比');
+    expect(ui.PUBLIC_CREATE_POLL_PAGE_LEAD).toBe('寫一句問題，加幾個選項就能發佈。');
     expect(ui.PUBLIC_CREATE_POLL_PAGE_BANNER_BODY).toContain('?live=1');
     expect(myPollsHtml).toContain('id="my-polls-page-banner"');
     expect(myPollsHtml).toContain('id="my-polls-quota-panel-body"');

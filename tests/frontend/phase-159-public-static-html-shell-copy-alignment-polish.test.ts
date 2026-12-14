@@ -102,7 +102,7 @@ describe('Phase 159 public static HTML shell copy alignment polish', () => {
     const publicUi = await loadModule('public/frontend/public-mvp-ui.js');
     const createPollHtml = await readFile(join(process.cwd(), 'public/create-poll.html'), 'utf8');
 
-    expect(publicUi.PUBLIC_CREATE_POLL_PAGE_LEAD).toContain('收集中看不到期中票數或百分比');
+    expect(publicUi.PUBLIC_CREATE_POLL_PAGE_LEAD).toBe('寫一句問題，加幾個選項就能發佈。');
     expect(createPollHtml).toContain('id="create-poll-page-lead"');
   });
 

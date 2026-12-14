@@ -61,7 +61,7 @@ describe('Phase 257 public help / FAQ copy refinement', () => {
     expect(ui.PUBLIC_LOGIN_FORM_READY_HINT).toContain('已核准的登入憑證');
     expect(ui.PUBLIC_LOGIN_PAGE_LEAD_SECONDARY).not.toContain('X-User-Id');
     expect(ui.PUBLIC_LOGIN_PAGE_LEAD_SECONDARY).not.toContain('creator_session');
-    expect(ui.PUBLIC_CREATE_POLL_PAGE_LEAD).toContain('期中票數或百分比');
+    expect(ui.PUBLIC_CREATE_POLL_PAGE_LEAD).toBe('寫一句問題，加幾個選項就能發佈。');
     expect(ui.PUBLIC_VOTE_POLICY_QUALITY_FEEDBACK_TEXT).not.toContain('優質題目');
     expect(ui.PUBLIC_FAQ_PAGE_HERO_LEAD).toContain('取消與下架');
 

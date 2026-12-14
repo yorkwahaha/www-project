@@ -47,7 +47,7 @@ describe('Phase 155 public page intro / lead paragraph consistency polish', () =
     expect(publicUi.PUBLIC_PAGE_LEADS).toBe(publicUi.PUBLIC_PAGE_LEAD_PARAGRAPHS);
     expect(publicUi.PUBLIC_PAGE_INTRO_TEXTS.length).toBeGreaterThanOrEqual(20);
     expect(publicUi.PUBLIC_HOME_HERO_LEAD).toContain('收集中不公開票數');
-    expect(publicUi.PUBLIC_EXPLORE_PAGE_LEAD).toContain('不提供熱門、票數');
+    expect(publicUi.PUBLIC_EXPLORE_PAGE_LEAD).toBe('最新問卷，點一張去投票。');
     expect(publicUi.PUBLIC_RESULTS_PAGE_DEMO_INTRO_LEAD).toContain('收集中不顯示票數');
 
     for (const lead of publicUi.PUBLIC_PAGE_LEAD_PARAGRAPHS) {
@@ -173,7 +173,7 @@ describe('Phase 155 public page intro / lead paragraph consistency polish', () =
     const explore = await loadModule('public/frontend/explore-page.js');
 
     expect(publicUi.PUBLIC_HOME_HERO_LEAD).toContain('收集中不公開票數');
-    expect(publicUi.PUBLIC_EXPLORE_PAGE_LEAD).toContain('最近發布');
+    expect(publicUi.PUBLIC_EXPLORE_PAGE_LEAD).toBe('最新問卷，點一張去投票。');
     expect(publicUi.PUBLIC_LOGIN_PAGE_LEAD_PRIMARY).toContain('註冊');
     expect(publicUi.PUBLIC_PROFILE_PAGE_LEAD).toContain('出生年月');
     expect(publicUi.PUBLIC_VOTE_PAGE_REMINDER_LEAD).toContain('正式投票');

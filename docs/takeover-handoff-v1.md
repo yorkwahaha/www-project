@@ -62,6 +62,13 @@
 
 第五批進度：
 - [x] 樣式對齊：搜尋列/分類/Admin 三表單補 `mvp-form` 與專屬 CSS；橫幅/晶片/個資提示色票 token 化（修暗色下硬編碼棕色不可讀）
+
+## 第六批工作範圍（2026-12-14 續，使用者回饋：手機優先、社群化、字少）
+
+- 手機底部 tab 列（首頁/探索/建立 FAB/我的），<720px 隱藏頂部文字導覽。
+- 移除全站 auth 橫幅渲染（說明改放 FAQ）；隱藏 demo 切換列；主頁說明段落收掉或縮短，細節移 FAQ。
+- Feed 窄欄（36rem 單欄置中）、卡片圓角加大、主按鈕漸層 pill。
+- 改版前後以 puppeteer 真裝置模擬截圖比對（375 明暗＋1280）。
 - [x] 暗色模式：`prefers-color-scheme: dark` token 覆寫（puppeteer 真裝置模擬驗證明暗兩版）
 - [x] Favicon：`public/favicon.svg`＋14 頁 link＋路由；搜尋鈕 inline SVG icon
 - [x] 375px 溢位巡檢：量測確認無溢位元素（先前 `--window-size` 截圖裁切為最小寬度假象，已用真模擬釐清）；430px 以下 actions 獨佔一行

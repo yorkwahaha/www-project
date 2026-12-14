@@ -102,6 +102,14 @@ async function main() {
     process.exit(2);
   }
   const { Pool } = pgModule.default;
+  // Idle pooled clients emit 'error' when the server terminates them
+  // (e.g. DROP DATABASE ... WITH (FORCE) during cleanup). Without a
+  // handler that crashes the process after a successful drill.
+  const makePool = (connectionString) => {
+    const pool = new Pool({ connectionString });
+    pool.on('error', () => {});
+    return pool;
+  };
 
   const drillDb = drillDatabaseName();
   if (!DRILL_DB_PATTERN.test(drillDb) || drillDb === sourceDatabase) {
@@ -145,7 +153,7 @@ async function main() {
       throw new DrillExit(1);
     }
 
-    adminPool = new Pool({ connectionString: adminUrl.toString() });
+    adminPool = makePool(adminUrl.toString());
     await adminPool.query(`CREATE DATABASE "${drillDb}"`);
     drillCreated = true;
 
@@ -170,8 +178,8 @@ async function main() {
       throw new DrillExit(1);
     }
 
-    const drillPool = new Pool({ connectionString: drillUrl.toString() });
-    const sourcePool = new Pool({ connectionString: databaseUrl });
+    const drillPool = makePool(drillUrl.toString());
+    const sourcePool = makePool(databaseUrl);
     try {
       const migrationFiles = (await readdir(fileURLToPath(new URL('../migrations', import.meta.url))))
         .filter((name) => name.endsWith('.sql')).length;

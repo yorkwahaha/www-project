@@ -33,7 +33,7 @@
 - [x] 過期資料清理腳本（dry-run）（`scripts/purge-expired-data.mjs`，`--apply` 才刪、單交易；PG 實跑待辦）
 - [x] 部署骨架（Dockerfile/CI/compose；YAML 已驗證，docker build 待 daemon 啟動後補驗，CI 待首次 push 驗證）
 - [x] Spread Score stub 統一（service 只傳時間窗，score 由 repo 交易內重算；型別改為可選，admin 定向 90 測試通過）
-- [ ] 全套測試驗證＋最終回報
+- [x] 全套測試驗證＋最終回報（見下）
 
 ## 驗證紀錄
 
@@ -42,3 +42,5 @@
 - 2026-12-14 F05 稽核＋過期清理腳本：`node --check` 雙雙通過；source-guard 5 測試通過（含無 DATABASE_URL 時 exit 1 的行為測試）。Docker daemon 未啟動，PG 實跑未執行，待 staging 補驗。
 - 2026-12-14 部署骨架：`docker-compose.yml` 與 CI YAML 經 python yaml 解析通過；`npm run ops:audit-f05` 無 DATABASE_URL 時正確 fail-closed。docker build / CI 實跑待環境驗證。
 - 2026-12-14 Admin 唯讀頁：新增 `/admin`＋`admin-page.js`（token 僅記憶體、pagehide 清除、textContent 渲染）；3 個測試通過。寫入型決策 UI 未做。
+- 2026-12-14 最終驗證：`npm run typecheck` exit 0、`npm run build` exit 0、`npm run migrate:check` exit 0（17 檔）、`npm test` **633 檔 3,181 通過、0 跳過**（接手時 631 檔 3,172 通過 / 14 跳過）。PG integration 與 docker build 因 Docker daemon 未啟動未實跑。
+- 本批 commits（未 push）：`2dce012` gitignore、`cab0ab1` R5 包、`4163223` skipped 清理、`302c52c` Spread Score、`95d9fef` 營運腳本、`d9ee0ae` 部署骨架、`03ac032` Admin 頁，及本交接更新。

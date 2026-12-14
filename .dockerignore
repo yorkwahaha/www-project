@@ -16,3 +16,4 @@ coverage
 *.log
 *.tar.gz
 __pycache__
+backups

@@ -22,7 +22,9 @@
     "migrate": "node scripts/migrate.mjs",
     "migrate:check": "node scripts/migrate.mjs --check",
     "ops:audit-f05": "node scripts/audit-f05-split-rows.mjs",
-    "ops:purge-expired": "node scripts/purge-expired-data.mjs"
+    "ops:purge-expired": "node scripts/purge-expired-data.mjs",
+    "check:frontend": "node scripts/check-frontend-syntax.mjs",
+    "ops:backup": "node scripts/backup-pg.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.29",

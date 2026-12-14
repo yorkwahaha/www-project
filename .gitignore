@@ -12,3 +12,4 @@ design-drafts/
 .codegraph/
 docker-compose.test.override.yml
 __pycache__/
+backups/

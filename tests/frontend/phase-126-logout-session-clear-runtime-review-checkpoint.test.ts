@@ -270,6 +270,7 @@ describe('Phase 126 logout session clear runtime review checkpoint', () => {
     expect(fetchImpl).toHaveBeenCalledWith('/users/me', {
       method: 'GET',
       credentials: 'same-origin',
+      cache: 'no-store',
     });
   });
 

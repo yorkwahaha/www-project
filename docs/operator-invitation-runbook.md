@@ -135,6 +135,10 @@
   - 重複提交註冊（同一 `user_id` 已存在於 `users` 表） $\rightarrow$ `409 {"error":"REGISTRATION_CONFLICT","message":"Registration cannot be completed for this credential"}`
   - Origin 不在白名單 $\rightarrow$ `403 {"error":"REGISTRATION_ORIGIN_REJECTED","message":"Registration origin is not allowed"}`
 
+<a id="registration-after-disconnect"></a>
+
+**註冊送出後遇到切版斷線**。等服務恢復就緒，請受邀者用原邀請憑證執行下方的明示登入。伺服器可能已建立帳號，即使瀏覽器沒有收到 201。若已重送註冊並收到 409，也走同一登入流程。登入若被拒，請操作方核對憑證與原帳號狀態。確認憑證有效且帳號尚未建立時，用同一憑證重新註冊。見 [R4 排空演練](./launch-local-candidate.md)。
+
 ### 4.2 Step 2：建立登入 Session（`POST /login/session`）
 已完成註冊的受邀者，以同一 Bearer 憑證向伺服器換取瀏覽器 Session Cookie。
 
@@ -221,6 +225,9 @@
 3. **無 In-Flight 撤銷保證**：所有撤銷操作僅對後續到達的請求生效，系統不具備強行中斷已進入伺服器並正在執行中請求的能力。
 
 ### 5.2 操作停止條件與當前負責人
+
+**R5 還原與切換。** 先隔離還原庫。在重新開放帳號流量前，依操作紀錄核對備份後發生的停權、Session 撤銷及憑證登錄表異動，並逐實例確認載入最新設定；缺乏可核對的紀錄時維持隔離。正常啟動後從受信任的工作站執行 `node scripts/check-no-vote.mjs <HTTPS來源>`，確認 readiness、投票頁停收及匿名帳號路徑。此唯讀檢查不能代替人工撤銷驗收。切換失敗時維持入口停寫，R4 仍可接票，不可當成 R5 的無票回退包。[R5 封裝及隔離還原收據](./launch-local-candidate.md#r5-no-vote)
+
 - **停止條件（Stop Conditions）**：
   1. 若進行第三層撤銷重啟服務後，未同步核查並清理資料庫中對應之活躍 Session，**視為撤銷未閉環，應急程序不得結案**。
 - **撤銷執行人：** `[待填／待指定]`
@@ -325,6 +332,8 @@ CONSTRAINT poll_vote_tokens_user_id_poll_id_key UNIQUE (user_id, poll_id)
 - 若未來經正式授權進行測試業務資料清理，亦僅能限縮於投票票數與測試問卷等純業務資料表，絕不可波及審計與治理紀錄。
 
 ### 8.2 操作員交接檢查清單（Checklist）
+
+**目前停止條件（2026-12-02）**　R4 正式投票的資料列版本可能連回個人選項。在儲存設計通過隱私與原子性審查前，請維持停止邀請真實投票，勿以含票資料進行備份或切版驗收。無票合成環境仍可演練註冊、登入與還原。見[發布阻塞與解除條件](./www-project-launch-roadmap-2026-10-29.md)。
 
 - [ ] 本操作手冊內所有命令均已確認為審查草案，無硬編碼真實 Token。
 - [ ] 伺服器配置已設定 `APP_ENV=production`。

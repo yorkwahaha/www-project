@@ -38,6 +38,7 @@ export async function readLoginState({ fetchImpl = globalThis.fetch } = {}) {
     const response = await fetchImpl('/users/me', {
       method: 'GET',
       credentials: 'same-origin',
+      cache: 'no-store',
     });
 
     if (response.status === 401 || response.status === 403) {

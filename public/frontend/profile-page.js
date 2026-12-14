@@ -31,6 +31,7 @@ import {
   setBusySubmitButton,
 } from './public-mvp-ui.js';
 import { mountSiteChrome } from './public-mvp-layout.js';
+import { SESSION_LOGOUT_EVENT } from './login-state-logout.js';
 import {
   LOGIN_STATE_AUTHENTICATED,
   readLoginState,
@@ -289,6 +290,7 @@ function setProfileFormBusy(form, busy) {
  * @param {{
  *   fetchImpl?: typeof fetch,
  *   announce?: typeof announceToStatusRegion,
+ *   signal?: AbortSignal,
  * }} [options]
  */
 export function wireProfileForm(form, options = {}) {
@@ -315,12 +317,12 @@ export function wireProfileForm(form, options = {}) {
           birthYearMonth: form.elements.birth_year_month.value,
           residentialRegion: form.elements.residential_region.value,
         });
-        applyProfileToForm(
-          form,
-          await saveUserProfile({ profile, fetchImpl }),
-        );
+        const saved = await saveUserProfile({ profile, fetchImpl });
+        if (options.signal?.aborted) return;
+        applyProfileToForm(form, saved);
         announce(message, PROFILE_SAVED_MESSAGE);
       } catch (error) {
+        if (options.signal?.aborted) return;
         announce(
           message,
           resolvePublicErrorUserMessage(
@@ -333,7 +335,7 @@ export function wireProfileForm(form, options = {}) {
         setProfileFormBusy(form, false);
       }
     })();
-  });
+  }, { signal: options.signal });
 }
 
 function setFormHintAfterControl(control, text) {
@@ -462,9 +464,32 @@ export async function mountProfilePage(documentObject = document, options = {}) 
     return { status: 'missing-shell' };
   }
 
-  const loginState = await readLoginStateImpl({ fetchImpl });
-  if (loginState.status !== LOGIN_STATE_AUTHENTICATED) {
+  const view = documentObject.defaultView;
+  const lifetime = new AbortController();
+  function clearPrivateForm() {
+    applyProfileToForm(form, { birth_year_month: null, residential_region: null });
     setProfilePageAuthVisibility(documentObject, false);
+  }
+  function endPrivateView() {
+    lifetime.abort();
+    clearPrivateForm();
+  }
+  view?.addEventListener('pagehide', endPrivateView, { once: true });
+  view?.addEventListener(SESSION_LOGOUT_EVENT, () => {
+    endPrivateView();
+    announce(message, PROFILE_UNAUTHENTICATED_MESSAGE);
+  }, { signal: lifetime.signal });
+  view?.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+      clearPrivateForm();
+      view.location.reload();
+    }
+  });
+
+  const loginState = await readLoginStateImpl({ fetchImpl });
+  if (lifetime.signal.aborted) return { status: 'inactive' };
+  if (loginState.status !== LOGIN_STATE_AUTHENTICATED) {
+    clearPrivateForm();
     announce(message, PROFILE_UNAUTHENTICATED_MESSAGE);
     return { status: 'unauthenticated' };
   }
@@ -473,9 +498,12 @@ export async function mountProfilePage(documentObject = document, options = {}) 
   setProfileFormBusy(form, true);
   announce(message, PROFILE_LOADING_MESSAGE);
   try {
-    applyProfileToForm(form, await loadUserProfile({ fetchImpl }));
+    const profile = await loadUserProfile({ fetchImpl });
+    if (lifetime.signal.aborted) return { status: 'inactive' };
+    applyProfileToForm(form, profile);
     announce(message, '');
   } catch (error) {
+    if (lifetime.signal.aborted) return { status: 'inactive' };
     announce(
       message,
       resolvePublicErrorUserMessage(
@@ -488,7 +516,7 @@ export async function mountProfilePage(documentObject = document, options = {}) 
     setProfileFormBusy(form, false);
   }
 
-  wireProfileForm(form, { fetchImpl, announce });
+  wireProfileForm(form, { fetchImpl, announce, signal: lifetime.signal });
   return { status: 'authenticated' };
 }
 

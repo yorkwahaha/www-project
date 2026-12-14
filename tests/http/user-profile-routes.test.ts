@@ -82,6 +82,27 @@ function profileRule(
 }
 
 describe('User profile HTTP routes', () => {
+  it('disallows caching identity and profile responses across sessions', async () => {
+    const repository = createInMemoryPollRepository();
+    await repository.ensureUser(userId, 'Profile User');
+    const server = createHttpServer({
+      pollService: createPollService(repository),
+      userAuthResolver: createUserAuthResolver({ mode: 'test', allowMvpUserIdHeader: true }),
+    });
+    await withServer(server, async baseUrl => {
+      for (const path of ['/users/me', '/users/me/profile']) {
+        for (const authenticated of [true, false]) {
+          const response = await fetch(baseUrl + path, {
+            headers: authenticated ? { 'X-User-Id': userId } : {},
+          });
+          expect(response.status).toBe(authenticated ? 200 : 401);
+          expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+          await response.arrayBuffer();
+        }
+      }
+    });
+  });
+
   it('requires user auth for GET and PUT', async () => {
     const service = createPollService(createInMemoryPollRepository());
     const server = createHttpServer({ pollService: service });

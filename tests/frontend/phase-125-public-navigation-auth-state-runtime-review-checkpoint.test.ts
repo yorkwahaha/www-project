@@ -225,6 +225,7 @@ describe('Phase 125 public navigation auth state runtime review checkpoint', () 
     expect(successFetch).toHaveBeenCalledWith('/users/me', {
       method: 'GET',
       credentials: 'same-origin',
+      cache: 'no-store',
     });
     expect(successState).toEqual({
       status: 'authenticated',

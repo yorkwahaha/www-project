@@ -101,7 +101,9 @@ describe('profile page frontend', () => {
 
   it('does not call profile API when unauthenticated and guides to login', async () => {
     const { mountProfilePage } = await loadProfilePageModule();
-    const { documentObject, fetchCalls } = createProfileDocument();
+    const { documentObject, form, fetchCalls } = createProfileDocument();
+    form.elements.birth_year_month.value = '1998-07';
+    form.elements.residential_region.value = 'TW-TPE';
     const readLoginStateImpl = vi.fn(async () => ({ status: 'anonymous' }));
 
     const result = await mountProfilePage(documentObject, {
@@ -115,6 +117,8 @@ describe('profile page frontend', () => {
     expect(result).toEqual({ status: 'unauthenticated' });
     expect(readLoginStateImpl).toHaveBeenCalledTimes(1);
     expect(fetchCalls).toHaveLength(0);
+    expect(form.elements.birth_year_month.value).toBe('');
+    expect(form.elements.residential_region.value).toBe('');
     expect(
       documentObject.getElementById('profile-unauthenticated')?.hidden,
     ).toBe(false);
@@ -124,6 +128,54 @@ describe('profile page frontend', () => {
     expect(documentObject.getElementById('profile-form-message')?.textContent).toBe(
       '請先登入後再編輯出生年月與目前主要居住地。若尚未註冊，請先到註冊頁建立帳號，完成後再回來登入。',
     );
+  });
+
+  it('scrubs a departing form, ignores its pending load and revalidates a cached page', async () => {
+    const { mountProfilePage } = await loadProfilePageModule();
+    const { documentObject, form } = createProfileDocument();
+    const view = Object.assign(new EventTarget(), { location: { reload: vi.fn() } });
+    Object.defineProperty(documentObject, 'defaultView', { value: view });
+    let finish!: (r: Response) => void;
+    const fetchImpl = vi.fn(() => new Promise<Response>(resolve => { finish = resolve; }));
+    const mounted = mountProfilePage(documentObject, {
+      fetchImpl, readLoginStateImpl: async () => ({ status: 'authenticated' }),
+    });
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+    form.elements.birth_year_month.value = '1998-07';
+    form.elements.residential_region.value = 'TW-TPE';
+    view.dispatchEvent(new Event('pagehide'));
+    finish(Response.json({ birth_year_month: '1998-07', residential_region: 'TW-TPE' }));
+    await mounted;
+    expect(form.elements.birth_year_month.value).toBe('');
+    expect(form.elements.residential_region.value).toBe('');
+    expect(documentObject.getElementById('profile-signed-in-panel')?.hidden).toBe(true);
+    view.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }));
+    expect(view.location.reload).not.toHaveBeenCalled();
+    view.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    expect(view.location.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the form on logout and ignores a save that finishes afterwards', async () => {
+    const { mountProfilePage } = await loadProfilePageModule();
+    const { documentObject, form } = createProfileDocument();
+    const view = new EventTarget();
+    Object.defineProperty(documentObject, 'defaultView', { value: view });
+    const saved = { birth_year_month: '1998-07', residential_region: 'TW-TPE' };
+    let finish!: (r: Response) => void;
+    await mountProfilePage(documentObject, {
+      readLoginStateImpl: async () => ({ status: 'authenticated' }),
+      fetchImpl: async (_url: string, init: RequestInit) => init.method === 'PUT'
+        ? new Promise<Response>(resolve => { finish = resolve; })
+        : Response.json(saved),
+    });
+    form.listeners.get('submit')[0](new Event('submit', { cancelable: true }));
+    expect(form.elements.birth_year_month.disabled).toBe(true);
+    view.dispatchEvent(new Event('www:session-logout'));
+    expect(documentObject.getElementById('profile-signed-in-panel')?.hidden).toBe(true);
+    finish(Response.json(saved));
+    await vi.waitFor(() => expect(form.elements.birth_year_month.disabled).toBe(false));
+    expect(form.elements.birth_year_month.value).toBe('');
+    expect(form.elements.residential_region.value).toBe('');
   });
 
   it('loads the current profile with session credentials only when authenticated', async () => {

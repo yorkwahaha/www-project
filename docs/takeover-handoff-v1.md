@@ -1,0 +1,40 @@
+# WWW Project 接手交接（Takeover Handoff）
+
+建立：2026-12-14。接手者持續更新本檔；每完成一批工作就更新「進度紀錄」與「驗證」兩節。
+
+## 目前狀態（接手時）
+
+- 分支 `fix/prelaunch-hardening`，HEAD `9a9d1e0`；工作樹髒（R5 無票封裝增量未提交）。
+- 發布狀態仍為 `LOCAL_ONLY / RELEASE_NO_GO`，`src/app.ts` 固定 `submissionsPaused: true`。
+- 接手時實跑：`npm test` 631 檔 3,172 通過 / 14 跳過；typecheck、migrate:check 綠。
+
+## 本批工作範圍（接手者決策）
+
+依盤點報告五刀中「可安全獨立完成」的部分：
+
+1. 整理工作樹：分包提交既有 R5 增量（不 push）。
+2. 清理 14 個長期 skipped 的前端測試（逐個判斷：修活或刪除過期 guard）。
+3. F05：新增唯讀 split-row 稽核腳本（不自動修復，依 D2 政策）。
+4. 保存期限：新增 dry-run 預設的過期資料清理腳本（僅限已不可用/已過期列）。
+5. 部署骨架：Dockerfile、.dockerignore、本機 prod-like compose、CI workflow（僅檔案，不觸碰任何真實環境）。
+6. Spread Score：統一 suspended-correction 的 stub 路徑（先追蹤實際資料流再動）。
+
+## 明確不做（需使用者裁定，見盤點報告）
+
+- 正式票儲存重設計與顯示門檻調整（AGENTS §16 stop condition，需授權＋獨立審查）。
+- 生產身分系統選型（密碼/OIDC、Email、復原流程）— 需產品決策。
+- Follow/通知管道、搜尋、管理後台 UI 的完整實作 — 列入下一批候選，本批只在有餘裕時做最小 Admin 唯讀頁。
+
+## 進度紀錄
+
+- [ ] 工作樹分包提交
+- [ ] skipped 測試清理
+- [ ] F05 唯讀稽核腳本
+- [ ] 過期資料清理腳本（dry-run）
+- [ ] 部署骨架（Dockerfile/CI/compose)
+- [ ] Spread Score stub 統一
+- [ ] 全套測試驗證＋最終回報
+
+## 驗證紀錄
+
+（每批完成後填入指令與結果）

@@ -2,7 +2,31 @@
 
 日期：2026-10-29。版本：R2（三人已簽認方向與門檻；第四人待簽認）。
 
-## 最新提交（2026-11-26）｜固定 R4 已驗收的上架前基準
+## 目前交接（2026-12-02）｜R5 無票候選已驗收
+
+| 工作 | 本次結果 | 尚缺條件 |
+|---|---|---|
+| 正式票設計及獨立審查 | 完成資料流與獨立 AI 審查。具名交易／歷史解密及全體同向顯示各有具體反例，兩個候選均退回。 | 新協定與公開輸出設計須同時通過隱私審查，才能進入新計票、含票切換與回退。[審查決議](./official-vote-storage-design.md) |
+| 無票驗收與 staging 準備 | R5 固定拒絕投票與參考回答；兩次建置雜湊相同，隔離 HTTPS、實體備份還原、一般登入與治理測試通過。 | 實際 staging 的主機、DB、可信代理、備份位置與操作人員。回退只能切到已驗證同樣停收的服務，否則維持入口停寫。[封裝與演練收據](./launch-local-candidate.md#r5-no-vote) |
+| 邀請及全面開放 | 備妥 HTTPS 唯讀驗證、使用者資料說明草稿及公開註冊／復原的決策條件。 | 真實治理及值班人員、客服窗口、公開身分驗證和保存政策、目標流量及發布決策。真機驗收依使用者指示另行安排。[公開營運準備](./public-launch-readiness.md) |
+
+整體仍為 **LOCAL_ONLY / RELEASE_NO_GO**。歷史 scoped 10/12 衡量原清單，無法換算成發布百分比。
+
+## 發布阻塞（2026-12-02）｜正式票可從 PostgreSQL 資料列版本重新關聯
+
+1. **停止收真實票與含票的切換演練。** R4 每筆正式票會在同一交易新增具名防重 token，並更新一個指向選項的分片計數。PostgreSQL 在兩個資料列版本保留建立它們的交易識別。當該計數版本仍可見時，即使應用日誌完全關閉，也可能辨認該使用者的選項。此情形觸及 AGENTS.md §3 的 Raw Option Linkage Ban。既有 10/12 是舊清單的驗收數；發布維持 **LOCAL_ONLY／RELEASE_NO_GO**。見[正式票交易](../src/polls/repository.ts)與 [PostgreSQL 系統欄位規格](https://www.postgresql.org/docs/17/ddl-system-columns.html)。
+2. **證據界線。** 在全新 PostgreSQL 17.10 以只含整數的資料表驗證同一交易的新增、更新與不同交易的對照。獨立啟動的實體備份副本保留相同行為。產品正式票兩表皆空，全程未查詢個人的選擇。實際 staging、歷史票與生產環境均未檢查。[驗證收據](./launch-local-candidate.md)
+3. **解除條件。** 排定正式票儲存設計審查，同時保住同帳號防重、token 與計數的原子性，以及禁止重建選擇。候選方案須涵蓋線上資料列版本、實體備份、WAL／CDC 與低流量時的可推斷性，通過獨立隱私審查後再恢復含票排空與回退驗收。維持原有 TTL、分片數與門檻。收窄讀取權限或關閉 SQL 日誌不足以解除此門檻。
+4. **可獨立完成的工作。** 已測無票實體備份還原、同一 HTTPS 連線上的維護模式，以及 Windows WebKit 的登出返回。工作樹已修復登出返回時表單仍保留出生年月／地區的問題。凍結的 R4 封裝仍是原版。實體 Safari、實際 TLS／代理、排程、備份目標、操作人員與切換授權仍待到位。見[本機實測與限制](./launch-local-candidate.md)。
+
+本日另已完成[正式票儲存可行性初審](./launch-policy-decisions.md#official-vote-storage-review)與[無票排程暫停、補跑與失敗恢復演練](./launch-local-candidate.md#scheduler-timer-rehearsal)。設計初審確認 G4、D3 和 G7 均須保留「已成功投票」的語義。
+
+## 本機續接（2026-12-02）｜R4 Linux 容器排空與斷線恢復
+
+1. **已測試**。在隔離 PostgreSQL 確認合成註冊寫入正在等鎖後，由 Docker 向 R4 的 Node 主程序送出 `SIGTERM`。兩案均拒絕新連線。期限內解除鎖定時，原請求收到 201。超過 HTTP 排空期限時，客戶端斷線，資料庫隨後仍完成寫入。重啟後兩案都只有一筆帳號，原憑證可登入。見 [R4 本機收據](./launch-local-candidate.md) 與[受邀註冊的斷線處置](./operator-invitation-runbook.md#registration-after-disconnect)。
+2. **下一個門檻**。scoped 維持 **10/12**，**LOCAL_ONLY／RELEASE_NO_GO**。M4 仍需操作方提供 staging 目標、隔離 DB、TLS／代理、備份目標、程序管理方式與切換授權，屆時在實際入口驗證停止寫入、排空與還原。手機 Safari 的 BFCache 仍待真機。見 [Phase 316-B §5](./www-project-phase-316b-node-staging-cutover-planning-checkpoint-v1.md#5-phase-315-operator-input-blockers-still-open)。
+
+## 前次提交（2026-11-26）｜固定 R4 已驗收的上架前基準
 
 1. **已提交／已封裝**。本提交固定 R4 對應的上架前修補、測試與驗收文件，包含洛杉磯時區的受邀註冊修復。R4 於提交前由工作樹快照建置，封裝 SHA-256 為 `791002bdb9cb185e24b0b32117b3b8b20b151441dfcaa1c5242c3829589362d9`。438 個檔案逐一對上 manifest，17 個遷移與 R3 完全相同。一般測試 3,168 項通過、14 項跳過，PostgreSQL 整合測試 117 項通過。見 [R4 候選套件收據](./launch-local-candidate.md)。
 2. **已測試**。本機 HTTPS 與 Chrome 驗證註冊、登入 Cookie、Origin 拒絕、登出、正式票防重、停權錯字校正雙盲審及 F11 五步人工撤銷。兩個本機實例重啟後皆拒絕作廢的兩組 Bearer 與兩個 Session。Chrome 真實 BFCache 還原未保留選擇。排程驗證含限額、重跑、並行及異常資料拒絕。同一隔離 DB 的 R3 → R4 → R3 保留切版前後票數與防重 token，並可讀取 R4 建立的 Session。

@@ -53,6 +53,7 @@ describe('login state read hook', () => {
     expect(fetchImpl).toHaveBeenCalledWith('/users/me', {
       method: 'GET',
       credentials: 'same-origin',
+      cache: 'no-store',
     });
     expect(state).toEqual({
       status: 'authenticated',

@@ -48,6 +48,8 @@ export function createApp(): WwwApp {
       const creatorSessionConfig = createCreatorSessionConfigFromEnv();
       const server = createHttpServer({
         pollService,
+        // Keep the executable closed to submissions until storage privacy review passes.
+        submissionsPaused: true,
         userAuthResolver: createUserAuthResolverFromEnv(process.env, {
           userSessionRepository,
         }),

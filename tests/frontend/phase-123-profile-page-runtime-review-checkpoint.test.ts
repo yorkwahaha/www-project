@@ -257,6 +257,7 @@ describe('Phase 123 profile page runtime review checkpoint', () => {
     expect(fetchImpl).toHaveBeenCalledWith('/users/me', {
       method: 'GET',
       credentials: 'same-origin',
+      cache: 'no-store',
     });
   });
 

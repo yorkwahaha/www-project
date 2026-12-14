@@ -54,6 +54,7 @@ function isPublicMvpPagePollId(pollId: string): boolean {
 
 export type HttpServerOptions = {
   pollService: PollService;
+  submissionsPaused?: boolean;
   userAuthResolver?: UserAuthResolver;
   adminCorrection?: AdminCorrectionServices;
   adminAuth?: AdminAuth;
@@ -130,6 +131,23 @@ export function createHttpServer(options: HttpServerOptions) {
 
   return createServer(async (req, res) => {
     try {
+      const requestUrl = new URL(req.url ?? '/', 'http://localhost');
+      if (options.submissionsPaused) {
+        const votePage = req.method === 'GET' && /^\/vote\/[^/]+$/.test(requestUrl.pathname);
+        const submission = req.method === 'POST' &&
+          /^\/polls\/[^/]+\/(?:vote|vote-by-index|reference-answer)$/.test(requestUrl.pathname);
+        if (votePage || submission) {
+          const message = '本次驗收暫停投票與參考回答。';
+          res.setHeader('Cache-Control', 'no-store');
+          if (votePage) {
+            res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end(message);
+          } else {
+            sendJson(res, 503, { error: 'SUBMISSIONS_PAUSED', message });
+          }
+          return;
+        }
+      }
       const declaredLength = Number(req.headers['content-length']);
       if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BODY_BYTES) {
         sendJson(res, 413, {
@@ -138,7 +156,6 @@ export function createHttpServer(options: HttpServerOptions) {
         });
         return;
       }
-      const requestUrl = new URL(req.url ?? '/', 'http://localhost');
       if ((req.method ?? 'GET') === 'GET' && requestUrl.pathname === '/health/ready') {
         let ready = false;
         try {
@@ -358,6 +375,7 @@ async function routeRequest(
   }
 
   if (path === '/users/me') {
+    res.setHeader('Cache-Control', 'private, no-store');
     if (method === 'GET') {
       await userProfileRoutes.handleGetMe(req, res);
       return;
@@ -367,6 +385,7 @@ async function routeRequest(
   }
 
   if (path === '/users/me/profile') {
+    res.setHeader('Cache-Control', 'private, no-store');
     if (method === 'GET') {
       await userProfileRoutes.handleGetProfile(req, res);
       return;

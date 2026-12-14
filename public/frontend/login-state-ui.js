@@ -15,6 +15,7 @@ import {
 } from './public-mvp-ui.js';
 import {
   LOGIN_LOGOUT_FAILURE_MESSAGE,
+  SESSION_LOGOUT_EVENT,
   requestLogoutSession,
 } from './login-state-logout.js';
 
@@ -155,6 +156,7 @@ export async function handleLoginStateLogout(mount, actions, options = {}) {
       clearLoginStateLogoutError(mount);
       applyLoginStateIndicator(mount, { status: LOGIN_STATE_ANONYMOUS });
       syncAuthStateChipsForLoginRead(actions, false);
+      mount.ownerDocument?.defaultView?.dispatchEvent?.(new Event(SESSION_LOGOUT_EVENT));
       return { ok: true };
     }
     showLoginStateLogoutError(mount);

@@ -3,6 +3,7 @@
  */
 
 export const LOGIN_LOGOUT_FAILURE_MESSAGE = '目前無法登出，請稍後再試。';
+export const SESSION_LOGOUT_EVENT = 'www:session-logout';
 
 /**
  * @param {{ fetchImpl?: typeof fetch }} [options]

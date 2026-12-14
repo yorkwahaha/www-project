@@ -273,6 +273,7 @@ describe('Phase 124 login registration runtime review checkpoint', () => {
     expect(meFetch).toHaveBeenCalledWith('/users/me', {
       method: 'GET',
       credentials: 'same-origin',
+      cache: 'no-store',
     });
 
     const credentialOnly = await submitProductionLoginCredential({

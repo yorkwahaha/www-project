@@ -2,6 +2,8 @@
 
 **What We Wonder／大家想知道** — privacy-preserving public poll platform.
 
+**發布狀態（2026-12-02）**　R5 為無票驗收包。從工作樹或封裝以 `npm start` 啟動時，投票頁、正式票及參考回答一律回 503。R4 與早期會預填選票的 demo／smoke 腳本不適用於此次驗收。封裝重建、解壓驗證及 HTTPS 唯讀檢查見[本機收據](./docs/launch-local-candidate.md#r5-no-vote)。正式發布維持 `RELEASE_NO_GO`。[獨立設計審查](./docs/official-vote-storage-design.md)
+
 This repository implements delivery milestones **Phase 0 through Phase 12**: Poll Core, Reference Answer Design B, Official Vote, Result Display, frontend privacy closure (5A), the public freshness-only discovery feed (5B–5C), poll visibility/archive (6A), **admin typo correction governance (6B/6C)**, **admin correction audit read + review-context hardening (7.3B–7.5)**, the poll-scoped **public notice read API (8)**, the safe global **admin correction audit queue (9)**, DB-backed integration coverage synchronization for the Phase 8/9 read surfaces (10), the poll-scoped **public notice display UI (11)**, and the server-side **Admin Auth / RBAC v1 boundary (12)**.
 
 Normative rules: `/AGENTS.md` and `docs/www-project-agent-spec-v0.1.md`.

@@ -1,5 +1,74 @@
 # 本機候選套件收據
 
+<a id="r5-no-vote"></a>
+
+## R5（2026-12-02）｜無票候選與隔離還原
+
+適用範圍為 **LOCAL_ONLY / NO_VOTE_ACCEPTANCE / RELEASE_NO_GO**。使用含個資頁修正的工作樹，基底 `9a9d1e0`。正常 DB 應用入口固定停收，沒有環境變數可以重開。投票頁顯示暫停訊息，兩條正式票 API 及參考回答 API 在讀 body、驗證身分、限流及寫入之前回 503。此保護位於應用入口；資料庫層仍保有舊計票程式。請使用新建無票資料庫及這份封裝，不要改用舊版服務、預填票的 demo 或逕行呼叫 repository。
+
+| 封裝證據 | 結果 |
+|---|---|
+| 位置與大小 | `I:/WinTemp/www-r5-no-vote-20261202/www-no-vote.tar.gz`，320,786 bytes，438 個檔案 |
+| 執行包 SHA-256 | `c18d9ae428434b9a2891a099caf89588019401dc8f951f2356dbb1580afa572b` |
+| 來源包 SHA-256 | 同目錄 `source.tar.gz`，`f5e4f6a688547bfc8bafd0da8d6fa53496f4e68e4dab49e1bee19743ad3b1004` |
+| 清單 SHA-256 | 同目錄 `manifest.json`，`119a742a27d9477795b461072a65bc7723f54b82add262e7007e405962d82ff7` |
+| 重現性 | 兩次在不同暫存目錄依 lockfile 安裝、編譯及試跑，執行包、來源包與清單逐位元相同。Node v24.22.3，npm 12.2.3。解壓後重新安裝執行依賴，演練前後核對 438 個檔案。 |
+
+1. **重建與核對。** 從此次工作樹執行 `python scripts/package-no-vote.py <新的輸出目錄>`。部署端先以獨立取得的上述雜湊核對，再解壓並執行 `npm ci --omit=dev --ignore-scripts`。使用空白隔離 DB 按現行手冊設定環境，執行 `npm run migrate`、`npm start`。從工作樹對已知目標執行 `node scripts/check-no-vote.mjs <HTTPS來源>`，只發匿名 GET、使用憑證驗證、禁止重導。對未確認的遠端不要使用本機 demo 或寫入式 smoke。
+2. **已測試。** 一般測試 631 檔、3,172 項通過、14 跳過。隔離 PostgreSQL 實施三張票表的寫入阻擋後，16 個無票整合測試檔、50 項通過，涵蓋註冊、個資、Session、限流、排程、盲審與治理。typecheck、build、17 個遷移檔檢查通過。應用包在新庫實際套用並重跑遷移。
+3. **HTTPS 與停止服務。** 來源、還原兩庫分別從解壓包正常啟動並驗證憑證。每庫以匿名及合成憑證各走三條提交入口，12 次皆回固定 503。投票限流列始終為零。兩庫各做 32 次 readiness，並行 8，單機 p95 分別 33、28 ms。停應用後代理回 502，重啟恢復 200。這組量測只涵蓋 readiness，不代表使用者業務流量容量或值班人員告警送達。
+4. **瀏覽器與還原。** Chrome 158 在登入後返回個資頁會重新讀取，登出返回後兩欄清空、API 回 401。Windows WebKit 驗證登出後返回與在個資頁直接登出；同一條 HTTPS 連線在維護期間仍可讀，受阻寫入回 503。全新 PostgreSQL 17 的實體備份保有兩個合成帳號，只含備份前的中性標記。來源額外的標記未進副本。還原後 17 個遷移、正式 token／分片計數列／參考 token 各為零，服務可重新啟動。備份耗時 196 ms，啟動還原庫至完成資料核對 738 ms，皆為本機記憶體磁碟。憑證私鑰及本次容器已移除。
+5. **原始證據。** `I:/WinTemp/www-r5-qa-20261202/` 有 `receipt.json`、`neutral-suites.json`、`chrome-profile.json`、`webkit-independent.json`、`display.json` 及演練程式。外部 staging、代管備份、真正告警與人員簽核尚待提供。[設計審查](./official-vote-storage-design.md) [公開營運準備](./public-launch-readiness.md)
+
+<a id="scheduler-timer-rehearsal"></a>
+
+## R4（2026-12-02）｜無票排程的暫停、補跑與失敗恢復
+
+在 WSL Ubuntu 的 systemd 255 建立暫時性使用者 timer，由它定時啟動 R4 的 `node dist/lifecycle-scheduler.js --limit 1`。核對候選包 438 個檔案，使用全新、無對外網路的 PostgreSQL 17.10 測試庫並套用 17 個遷移。兩題均無選票。下列 2 秒週期僅供本機演練。
+
+| 實際操作 | 獨立觀察 |
+|---|---|
+| 暫停後排空 | 第一個排程批次確實在等測試問卷列鎖。停止 timer 後 service 仍在執行；解鎖後正常完成，資料庫由 `revealed` 變成 `locked` 一次。 |
+| 暫停期間有到期工作 | 第二題已到期。4.713 秒觀察涵蓋兩個測試週期，沒有新增批次摘要，該題維持 `locked`。 |
+| 恢復定時觸發 | 重新建立暫時 timer，第一批將第二題推進到 `post_lock`，下一批的候選數與推進數皆為零。第一題維持 `locked`。 |
+| 資料庫短暫離線 | 暫停這個測試庫接受新連線，service 回 exit 1，應用診斷為固定的 `lifecycle-scheduler: run failed`。恢復連線後，下一次自動執行成功且無重複變更。 |
+
+**操作意義**　切換前要先停未來的排程，再確認已開始的批次完成。值班檢查要同時看最近成功完成的時間與失敗退出碼；整個 timer 停止時不會產生新的失敗訊息。正式週期、告警門檻、通知送達與實際 supervisor 行為仍待 staging 驗收。
+
+原始收據與複驗程式位於 `I:/WinTemp/www-r4-timer-20261202/`（`timer-receipt.json`、`timer.py`）。最終確認正式 token 與計數列皆為零，本輪兩組 timer／service 與兩個容器均已移除。無產品、API 或 schema 變更。
+
+## R4（2026-12-02）｜儲存隱私門檻、無票還原與登出返回
+
+**正式票隱私阻塞。** R4 的防重 token 帶有帳號，分片計數帶有選項。兩者由同一個 PostgreSQL 交易寫入。資料庫的 `xmin` 記錄每個資料列版本的建立交易，更新亦會產生新版本。若計數列目前仍是該票建立的版本，資料庫層便可能連回選項。範圍包括保有該版本的實體備份。未解碼 WAL、未讀取歷史選票。發布解除條件見 [Roadmap](./www-project-launch-roadmap-2026-10-29.md)。[PostgreSQL 17 系統欄位](https://www.postgresql.org/docs/17/ddl-system-columns.html)
+
+| 本機項目 | 驗證結果與界線 |
+|---|---|
+| 資料列版本 | 使用三張只有整數欄位的測試表。同一交易新增及更新所產生的兩個版本分別符合該交易識別；不同交易的對照列不符合。以 `pg_basebackup` 複製並獨立啟動 PostgreSQL 17.10 副本後，三項結果一致。來源庫及還原庫皆為 17 個遷移、零筆正式票 token、零筆選項計數列。 |
+| 備份可恢復性 | 逐檔核對 R4 的 438 個成員。備份完成後在來源庫另寫一筆中性標記；副本只含備份前標記。開始啟動副本到 R4 readiness 200 為 2.02 秒，並在副本確認服務的連線。演練使用已在本機記憶體磁碟備妥的微型副本，未計遠端下載、代理切換或正式流量，正式 RPO／RTO 尚待目標環境測量。 |
+| 代理暫停寫入 | 同一條 loopback HTTPS keep-alive 連線，暫停前 readiness 200，暫停中註冊回 503、readiness 仍回 200。恢復後無憑證註冊回到應用層的 401。本次使用本機測試代理。 |
+| WebKit 返回投票頁 | Windows WebKit 27.2、390 × 844 觸控視窗，返回時重新載入文件，選擇已清除，版面未橫溢。真實快取還原斷言未通過（`pageshow.persisted=false`）。另測控制器在原生 `pagehide` 與人工觸發的 persisted `pageshow` 各自清空；實體 Safari 的 BFCache 仍待驗。[Playwright 導覽限制](https://github.com/microsoft/playwright/blob/main/docs/src/navigations.md#backforward-cache-bfcache) |
+| 個人資料頁 | 原 R4 在 WebKit 登出後返回，個資 API 已拒絕存取，隱藏表單仍留有舊值。在獨立 R4 副本換入工作樹修正後，WebKit 驗證於個資頁直接登出及登出後返回，兩欄皆空。Chrome 158 驗證登入中返回可重新讀取資料，登出後返回時表單隱藏、兩欄皆空、API 回 401。最終 Chrome 這次登入中返回重新載入文件。 |
+
+工作樹的 `GET /users/me` 與 `GET、PUT /users/me/profile` 回應加入 `Cache-Control: private, no-store`，頁面讀取登入狀態亦略過舊 HTTP 快取。登出或離開個資頁時清欄、隱藏表單，舊讀取與儲存結果不能重新填入；BFCache 還原時重新確認登入。無資料庫結構、授權規則或回應內容異動。這些修正尚未重新封裝。
+
+本輪原始收據在 `I:/WinTemp/www-r4-storage-20261202/`，包括 `storage-receipt.json`、`webkit-receipt.json`（含實際 BFCache 未命中）、`webkit-independent.json` 與 `chrome-profile.json`。用來演練的 PostgreSQL 與還原副本均已移除。
+
+驗證結果：一般測試 630 檔，3,171 通過、14 跳過。隔離 PostgreSQL 的註冊、個資與 Session 共 5 檔 10 項通過。typecheck、build、17 個遷移檔檢查及 `git diff --check` 通過。正式票相關 PG 套件與含票還原依上述停止條件暫停。未 commit、push 或部署。
+
+## R4（2026-12-02）｜Linux 容器停止時的註冊寫入
+
+重取下方 R4 封裝，核對封裝與 manifest 的 SHA-256，逐檔核對 438 個成員並安裝正式依賴。在 Docker 29.10.1 的隔離網路命名空間內，以 Node v24.23.0 的 `node dist/index.js` 直接作為 PID 1。PostgreSQL 17.10 使用新建的記憶體資料卷，套用 17 個遷移。服務僅監聽 loopback。演練使用合成帳號。
+
+1. 在隔離庫以另一筆交易暫時鎖住 `users` 表，送出註冊，透過 `pg_locks` 與 `pg_blocking_pids` 確認寫入確實在等待該交易。
+2. 執行 `docker stop -t 15` 送出 `SIGTERM`。使用全新 TCP 連線確認 listener 拒絕連入，再依案例釋放鎖。下列時間自發出停止命令起算，僅記錄本機觀測值。
+
+| HTTP 排空設定 | 原請求與服務停止結果 | 重啟同一版本後 |
+|---|---|---|
+| 預設 10 秒，期限內解鎖 | 148 ms 時觀察到新連線被拒；原註冊收到 201，未發 Cookie；程序 exit 0 | readiness 200，重試註冊 409，帳號一筆，原憑證登入 201 並取得 Cookie |
+| 測試值 2.5 秒，斷線後才解鎖 | 155 ms 時觀察到新連線被拒；2,590 ms 時客戶端已收到連線重設；解鎖後寫入完成，程序 exit 0 | readiness 200，重試註冊 409，帳號一筆，原憑證登入 201 並取得 Cookie |
+
+本次只測直接進入 Linux 容器的註冊請求。HTTP 斷線後仍可能提交資料庫寫入。正式入口的代理摘流、排程停止、既有連線及在途正式票仍須在指定 staging 驗收。局部收據與複驗程式在 `I:/WinTemp/www-m3-drain-20261202/`（`receipt.json`、`drain.py`、`probe.mjs`）。演練結束後已確認本次容器均已移除。
+
 ## R4（2026-11-26）｜HTTPS、瀏覽器及跨版本回退驗收
 
 分類 **LOCAL_ONLY**，發布 **RELEASE_NO_GO**。R4 從 `fix/prelaunch-hardening` 的未提交工作樹快照建置，基底為 `c08b80b532bcd372aa4f7827d74c2c746f3f8b69`。R3 以 `America/Los_Angeles` 啟動後，`POST /registration` 原有 JavaScript 日期參數被 PostgreSQL 驅動轉成前一天，觸發出生月份限制並回傳 500。R4 將該參數轉為 UTC 純日期字串，沿用既有註冊欄位、月份精度與帳號資格規則。

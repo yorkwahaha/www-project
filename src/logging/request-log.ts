@@ -40,6 +40,7 @@ const ROUTE_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
 const EXACT_PATHS = new Set([
   '/',
   '/health',
+  '/health/live',
   '/health/ready',
   '/metrics',
   '/favicon.svg',

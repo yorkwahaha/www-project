@@ -18,6 +18,7 @@
     "smoke:admin:local": "node scripts/smoke-admin-local.mjs",
     "smoke:public:local": "node scripts/smoke-public-local.mjs",
     "demo:public:local": "node scripts/demo-public-local.mjs",
+    "test:e2e": "playwright test",
     "test:watch": "vitest",
     "migrate": "node scripts/migrate.mjs",
     "migrate:check": "node scripts/migrate.mjs --check",
@@ -29,6 +30,7 @@
     "ops:restore-drill": "node scripts/restore-drill.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/node": "^22.15.29",
     "@types/pg": "^8.15.2",
     "typescript": "^5.8.3",

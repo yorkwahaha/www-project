@@ -111,7 +111,13 @@ function parseAllowedOrigins(
       throw invalidOrigin();
     }
     if (environment === 'production' && url.protocol !== 'https:') {
-      throw new Error(`${CREATOR_SESSION_ALLOWED_ORIGINS_ENV} requires HTTPS in production`);
+      // Loopback origins are a secure context and cannot be forged by a
+      // remote site's Origin header, so local production-mode runs (E2E)
+      // may use them; every other http origin still requires HTTPS.
+      const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      if (!['localhost', '127.0.0.1', '::1'].includes(hostname)) {
+        throw new Error(`${CREATOR_SESSION_ALLOWED_ORIGINS_ENV} requires HTTPS in production`);
+      }
     }
     origins.add(origin);
   }

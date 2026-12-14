@@ -13,3 +13,5 @@ design-drafts/
 docker-compose.test.override.yml
 __pycache__/
 backups/
+test-results/
+playwright-report/

@@ -2,6 +2,12 @@
 
 日期：2026-10-29。版本：R2（三人已簽認方向與門檻；第四人待簽認）。
 
+## 接手第十三批（2026-12-14）｜Playwright E2E 進 CI（production 模式瀏覽器流程）
+
+新增 `@playwright/test` E2E 與 CI `e2e` job：註冊→登入→建問卷→停收→收集 shells→session 中心→abuse 佇列→登出，
+另含 creator origin loopback 例外與 `/health/live` metrics pattern 修正。明細見 [第十三批紀錄](./batch-13-playwright-e2e-v1.md)。
+整體仍為 **LOCAL_ONLY / RELEASE_NO_GO**，`submissionsPaused: true` 不變。
+
 ## 接手第十二批（2026-12-14）｜營運小件：CIDR 信任代理、health/live、Prometheus metrics、purge 排程、CI 硬化
 
 已完成：`TRUSTED_PROXY_IPS` CIDR 支援＋staging subnet 釘選、`GET /health/live`、`/metrics` Prometheus 格式、

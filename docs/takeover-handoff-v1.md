@@ -158,3 +158,12 @@ CI YAML 解析通過；drill 本機實跑 `ok:true`。未 commit、未 push。
 
 第十二批驗證：`npm test` **650 檔 3,265 通過、0 跳過**（新增 CIDR×2、health/live、metrics format）；
 typecheck、migrate:check（20）、check:frontend（41）exit 0；docker build 成功；compose config（含 purge profile 與 subnet）解析通過；CI YAML 解析通過。未 commit、未 push。
+
+## 第十三批工作範圍（2026-12-14 續，盤點五刀中的 Playwright E2E）
+
+- 新增 `@playwright/test` production-mode E2E（`e2e/production-flow.spec.ts`）＋CI `e2e` job：
+  註冊→登入→建問卷→停收斷言→收集 shells→session 中心→abuse 佇列→登出，另測 health/metrics。
+- 錨點修正：creator origin 在 production 新增 loopback http 例外（非 loopback 仍拒絕）；
+  `/health/live` 補入 metrics pattern 白名單。明細見 `docs/batch-13-playwright-e2e-v1.md`。
+
+第十三批驗證：本機 E2E **2 passed**；`npm test` **650 檔 3,266 通過、0 跳過**；typecheck、audit（prod 0）exit 0；遠端 CI 以 push 後 run 為準。

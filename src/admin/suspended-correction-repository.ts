@@ -30,8 +30,23 @@ import type {
   PollRowForCorrection,
 } from './types.js';
 
+/**
+ * Spread fields are optional at this boundary because the score must be
+ * computed from the official vote count inside the create transaction
+ * (PG and in-memory repositories both recompute before insert). Callers
+ * may provide the time windows; they must not fabricate a score.
+ */
 export type CreateSuspendedCorrectionRequestParams = {
-  row: InsertCorrectionRequestRow;
+  row: Omit<
+    InsertCorrectionRequestRow,
+    'requires_dual_admin' | 'spread_score_at_submit' | 'spread_score_locked_until' | 'valid_until'
+  > &
+    Partial<
+      Pick<
+        InsertCorrectionRequestRow,
+        'requires_dual_admin' | 'spread_score_at_submit' | 'spread_score_locked_until' | 'valid_until'
+      >
+    >;
 };
 
 export type ApplySuspendedCorrectionRequestParams = {

@@ -4,6 +4,7 @@ import {
   calculateSpreadScoreFields,
   isHighSpread,
   buildSpreadScoreStubFields,
+  calculateSpreadScoreWindows,
 } from '../../src/admin/spread-score-stub.js';
 
 describe('Spread Score calculation & fields', () => {
@@ -67,6 +68,17 @@ describe('Spread Score calculation & fields', () => {
       const fields = calculateSpreadScoreFields(500n, submittedAt);
       expect(fields.spreadScoreAtSubmit).toBe(100);
       expect(fields.requiresDualAdmin).toBe(true);
+    });
+  });
+
+  describe('calculateSpreadScoreWindows', () => {
+    it('returns windows without fabricating a score', () => {
+      const windows = calculateSpreadScoreWindows(submittedAt);
+
+      expect(windows).not.toHaveProperty('spreadScoreAtSubmit');
+      expect(windows.requiresDualAdmin).toBe(true);
+      expect(windows.spreadScoreLockedUntil.toISOString()).toBe('2026-06-02T12:00:00.000Z');
+      expect(windows.validUntil.toISOString()).toBe('2026-06-08T12:00:00.000Z');
     });
   });
 

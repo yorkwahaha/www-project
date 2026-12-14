@@ -28,6 +28,7 @@ import type {
   ApplySuspendedCorrectionRequestResult,
   CorrectionRequestRow,
   CreateSuspendedCorrectionRequestResult,
+  InsertCorrectionRequestRow,
   PollCorrectionLogRow,
 } from './types.js';
 
@@ -75,7 +76,8 @@ async function createSuspendedInMemory(
   row.spread_score_locked_until = spread.spreadScoreLockedUntil;
   row.valid_until = spread.validUntil;
 
-  const inserted = await base.insertCorrectionRequest(row);
+  // All spread fields are filled above inside this create path.
+  const inserted = await base.insertCorrectionRequest(row as InsertCorrectionRequestRow);
   poll.status = 'correction_pending';
   poll.updated_at = row.submitted_at;
   base.polls.set(poll.id, poll);

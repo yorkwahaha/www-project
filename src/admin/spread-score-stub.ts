@@ -53,7 +53,24 @@ export function calculateSpreadScoreFields(
   };
 }
 
-/** MVP stub: fixed score and dual-admin until real Spread Score inputs exist (Phase 6B.4+). */
+/**
+ * Time windows only (no score). Repositories must compute the score from the
+ * official vote count inside their create transaction; callers must not
+ * fabricate a score of 0.
+ */
+export function calculateSpreadScoreWindows(submittedAt: Date): {
+  requiresDualAdmin: boolean;
+  spreadScoreLockedUntil: Date;
+  validUntil: Date;
+} {
+  return {
+    requiresDualAdmin: true,
+    spreadScoreLockedUntil: new Date(submittedAt.getTime() + HOURS_24_MS),
+    validUntil: new Date(submittedAt.getTime() + DAYS_7_MS),
+  };
+}
+
+/** @deprecated Retained for backward compatibility; use calculateSpreadScoreWindows. */
 export function buildSpreadScoreStubFields(submittedAt: Date): SpreadScoreFields {
   return calculateSpreadScoreFields(0, submittedAt);
 }

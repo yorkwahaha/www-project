@@ -32,9 +32,10 @@
 - [ ] F05 唯讀稽核腳本
 - [ ] 過期資料清理腳本（dry-run）
 - [ ] 部署骨架（Dockerfile/CI/compose)
-- [ ] Spread Score stub 統一
+- [x] Spread Score stub 統一（service 只傳時間窗，score 由 repo 交易內重算；型別改為可選，admin 定向 90 測試通過）
 - [ ] 全套測試驗證＋最終回報
 
 ## 驗證紀錄
 
 - 2026-12-14 skipped 清理：8 檔定向 vitest 72 passed；`npm run typecheck` exit 0。
+- 2026-12-14 Spread Score：typecheck exit 0；admin 5 檔 90 passed。PG 路徑原已在交易內重算，本批僅消除 service 端死值與誤導命名。

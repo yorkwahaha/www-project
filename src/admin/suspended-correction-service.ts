@@ -8,7 +8,7 @@ import {
   CorrectionPollNotSuspendedError,
 } from './errors.js';
 import { isPollEligibleForSuspendedCorrectionRequest } from './poll-correction-eligibility.js';
-import { buildSpreadScoreStubFields } from './spread-score-stub.js';
+import { calculateSpreadScoreWindows } from './spread-score-stub.js';
 import type {
   CreateSuspendedCorrectionRequestInput,
   CreateSuspendedCorrectionRequestResult,
@@ -57,7 +57,9 @@ export function createSuspendedCorrectionService(
       }
 
       const submittedAt = now();
-      const spread = buildSpreadScoreStubFields(submittedAt);
+      // Score is computed by the repository inside the create transaction
+      // from the official vote count; the service only supplies windows.
+      const spread = calculateSpreadScoreWindows(submittedAt);
 
       return repository.createSuspendedCorrectionRequestAtomic({
         row: {
@@ -70,7 +72,6 @@ export function createSuspendedCorrectionService(
           reason: fields.reason,
           status: 'pending',
           requires_dual_admin: spread.requiresDualAdmin,
-          spread_score_at_submit: spread.spreadScoreAtSubmit,
           spread_score_locked_until: spread.spreadScoreLockedUntil,
           valid_until: spread.validUntil,
           submitted_at: submittedAt,

@@ -51,5 +51,6 @@
 - 2026-12-14 部署骨架：`docker-compose.yml` 與 CI YAML 經 python yaml 解析通過；`npm run ops:audit-f05` 無 DATABASE_URL 時正確 fail-closed。docker build / CI 實跑待環境驗證。
 - 2026-12-14 Admin 唯讀頁：新增 `/admin`＋`admin-page.js`（token 僅記憶體、pagehide 清除、textContent 渲染）；3 個測試通過。寫入型決策 UI 未做。
 - 2026-12-14 第二批 Admin 決策 UI：review-context 檢視、獨立提交決定、approved 後套用（correction_pending 走停權套用端點）；6 個測試通過。盲審由 API 強制，未定案不顯示計數。
+- 2026-12-14 第二批 Feed 搜尋：`?q=` 標題/描述比對（上限 100 字、PG ILIKE escape、in-memory 同語意）、explore 頁搜尋列；定向 5 檔 27 測試通過，Phase 303 home-feed 契約不變。搜尋字不寫入任何 log/storage。
 - 2026-12-14 最終驗證：`npm run typecheck` exit 0、`npm run build` exit 0、`npm run migrate:check` exit 0（17 檔）、`npm test` **633 檔 3,181 通過、0 跳過**（接手時 631 檔 3,172 通過 / 14 跳過）。PG integration 與 docker build 因 Docker daemon 未啟動未實跑。
 - 本批 commits（未 push）：`2dce012` gitignore、`cab0ab1` R5 包、`4163223` skipped 清理、`302c52c` Spread Score、`95d9fef` 營運腳本、`d9ee0ae` 部署骨架、`03ac032` Admin 頁，及本交接更新。

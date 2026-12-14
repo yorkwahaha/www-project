@@ -56,7 +56,12 @@ import type {
   UserProfile,
 } from './types.js';
 import { POLL_REPORT_REASON_CODES } from './types.js';
-import { decodeFeedCursor, encodeFeedCursor, parseFeedLimit } from './feed-cursor.js';
+import {
+  decodeFeedCursor,
+  encodeFeedCursor,
+  parseFeedLimit,
+  parseFeedQuery,
+} from './feed-cursor.js';
 import {
   INVALID_REFERENCE_ANSWER_OPTION_MESSAGE,
   REFERENCE_ANSWER_LOW_TRUST_ONLY_MESSAGE,
@@ -203,7 +208,8 @@ export function createPollService(
     async getPublicFeed(query = {}) {
       const limit = parseFeedLimit(query.limit);
       const cursor = query.cursor === undefined ? undefined : decodeFeedCursor(query.cursor);
-      const rows = await repository.listPublicFeedPolls({ limit, cursor });
+      const searchQuery = parseFeedQuery(query.q);
+      const rows = await repository.listPublicFeedPolls({ limit, cursor, query: searchQuery });
       const hasMore = rows.length > limit;
       const pageRows = hasMore ? rows.slice(0, limit) : rows;
       const lastRow = pageRows.at(-1);
@@ -232,7 +238,8 @@ export function createPollService(
       const cursor =
         query.cursor === undefined ? undefined : decodeFeedCursor(query.cursor);
       const now = new Date();
-      const rows = await repository.listPublicHomeFeedPolls({ limit, cursor });
+      const searchQuery = parseFeedQuery(query.q);
+      const rows = await repository.listPublicHomeFeedPolls({ limit, cursor, query: searchQuery });
       const hasMore = rows.length > limit;
       const pageRows = hasMore ? rows.slice(0, limit) : rows;
       const lastRow = pageRows.at(-1);

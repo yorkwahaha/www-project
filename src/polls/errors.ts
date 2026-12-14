@@ -57,6 +57,12 @@ export class InvalidFeedLimitError extends PollError {
   }
 }
 
+export class InvalidFeedQueryError extends PollError {
+  constructor(message = 'Feed query must be at most 100 characters') {
+    super('INVALID_FEED_QUERY', message, 400);
+  }
+}
+
 export class InvalidFeedCursorError extends PollError {
   constructor(message = 'Invalid feed cursor') {
     super('INVALID_FEED_CURSOR', message, 400);

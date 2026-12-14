@@ -324,6 +324,7 @@ export function createInMemoryPollRepository(): InMemoryPollRepository {
     async listPublicFeedPolls(params: ListPublicFeedPollsParams) {
       return [...polls.values()]
         .filter((poll) => isPublicFeedEligible(poll))
+        .filter((poll) => matchesFeedQuery(poll, params.query))
         .filter((poll) => (
           !params.cursor || isPublicFeedRowAfterCursor(poll, params.cursor)
         ))
@@ -344,6 +345,7 @@ export function createInMemoryPollRepository(): InMemoryPollRepository {
     async listPublicHomeFeedPolls(params: ListPublicFeedPollsParams) {
       return [...polls.values()]
         .filter((poll) => isPublicHomeFeedEligible(poll))
+        .filter((poll) => matchesFeedQuery(poll, params.query))
         .filter((poll) => (
           !params.cursor || isPublicFeedRowAfterCursor(poll, params.cursor)
         ))
@@ -1020,6 +1022,17 @@ function updatePoll(
   const updated = { ...poll, ...updates, updated_at: new Date() };
   polls.set(poll.id, updated);
   return updated;
+}
+
+function matchesFeedQuery(poll: PollRow, query: string | undefined): boolean {
+  if (!query) {
+    return true;
+  }
+  const needle = query.toLowerCase();
+  return (
+    poll.title.toLowerCase().includes(needle) ||
+    poll.description.toLowerCase().includes(needle)
+  );
 }
 
 function isPublicFeedRowAfterCursor(

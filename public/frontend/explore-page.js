@@ -112,11 +112,16 @@ export function buildExploreFeedRequestUrl({
   origin = 'http://127.0.0.1',
   limit = EXPLORE_FEED_DEFAULT_LIMIT,
   cursor = null,
+  query = '',
 } = {}) {
   const url = new URL(EXPLORE_FEED_PATH, origin);
   url.searchParams.set('limit', String(limit));
   if (cursor) {
     url.searchParams.set('cursor', cursor);
+  }
+  const trimmedQuery = String(query ?? '').trim();
+  if (trimmedQuery) {
+    url.searchParams.set('q', trimmedQuery);
   }
   return url;
 }
@@ -126,9 +131,10 @@ export async function fetchExploreFeedPage({
   origin = globalThis.location?.origin ?? 'http://127.0.0.1',
   limit = EXPLORE_FEED_DEFAULT_LIMIT,
   cursor = null,
+  query = '',
 } = {}) {
   const response = await fetchImpl(
-    buildExploreFeedRequestUrl({ origin, limit, cursor }).toString(),
+    buildExploreFeedRequestUrl({ origin, limit, cursor, query }).toString(),
     {
       method: 'GET',
       credentials: 'omit',
@@ -282,6 +288,7 @@ function mountExplorePage(documentObject, windowObject = globalThis) {
 
   let nextCursor = null;
   let loading = false;
+  let activeQuery = '';
 
   const announce = (message) => {
     statusRegion.textContent = message;
@@ -348,6 +355,7 @@ function mountExplorePage(documentObject, windowObject = globalThis) {
         fetchImpl: windowObject.fetch.bind(windowObject),
         origin: windowObject.location.origin,
         cursor: reset ? null : nextCursor,
+        query: activeQuery,
       });
       appendPolls(body.polls);
       nextCursor = body.next_cursor;
@@ -375,6 +383,14 @@ function mountExplorePage(documentObject, windowObject = globalThis) {
       updateLoadMore();
     }
   };
+
+  const searchForm = documentObject.getElementById('explore-search-form');
+  const searchInput = documentObject.getElementById('explore-search-input');
+  searchForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    activeQuery = String(searchInput?.value ?? '').trim();
+    void loadPage({ reset: true });
+  });
 
   loadMoreButton?.addEventListener('click', () => {
     void loadPage({ reset: false });

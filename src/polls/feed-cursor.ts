@@ -1,5 +1,9 @@
-import { InvalidFeedCursorError, InvalidFeedLimitError } from './errors.js';
-import { FEED_DEFAULT_LIMIT, FEED_MAX_LIMIT } from './feed-config.js';
+import {
+  InvalidFeedCursorError,
+  InvalidFeedLimitError,
+  InvalidFeedQueryError,
+} from './errors.js';
+import { FEED_DEFAULT_LIMIT, FEED_MAX_LIMIT, FEED_MAX_QUERY_LENGTH } from './feed-config.js';
 
 const CURSOR_VERSION_PREFIX = 'v1.';
 const POLL_ID_PATTERN =
@@ -20,6 +24,25 @@ export function parseFeedLimit(value: number | string | undefined): number {
     throw new InvalidFeedLimitError();
   }
   return parsed;
+}
+
+/**
+ * Normalizes the optional feed search term. Search matches poll title and
+ * description text only; it never uses vote or answer-direction signals,
+ * and the term is never logged.
+ */
+export function parseFeedQuery(value: string | undefined): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+  if (trimmed.length > FEED_MAX_QUERY_LENGTH) {
+    throw new InvalidFeedQueryError();
+  }
+  return trimmed;
 }
 
 export function encodeFeedCursor(publishedAt: Date, pollId: string): string {

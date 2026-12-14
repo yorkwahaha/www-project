@@ -1255,6 +1255,10 @@ async function listVoteAggregatesByPollId(
   return result.rows;
 }
 
+function feedSearchPattern(query: string): string {
+  return `%${query.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')}%`;
+}
+
 async function listPublicFeedPolls(
   pool: Pool,
   params: ListPublicFeedPollsParams,
@@ -1273,6 +1277,13 @@ async function listPublicFeedPolls(
     values.push(params.cursor.publishedAt, params.cursor.pollId);
     conditions.push(
       `(published_at < $${values.length - 1} OR (published_at = $${values.length - 1} AND id > $${values.length}))`,
+    );
+  }
+
+  if (params.query) {
+    values.push(feedSearchPattern(params.query));
+    conditions.push(
+      `(title ILIKE $${values.length} ESCAPE '\\' OR description ILIKE $${values.length} ESCAPE '\\')`,
     );
   }
 
@@ -1316,6 +1327,13 @@ async function listPublicHomeFeedPolls(
     values.push(params.cursor.publishedAt, params.cursor.pollId);
     conditions.push(
       `(published_at < $${values.length - 1} OR (published_at = $${values.length - 1} AND id > $${values.length}))`,
+    );
+  }
+
+  if (params.query) {
+    values.push(feedSearchPattern(params.query));
+    conditions.push(
+      `(title ILIKE $${values.length} ESCAPE '\\' OR description ILIKE $${values.length} ESCAPE '\\')`,
     );
   }
 

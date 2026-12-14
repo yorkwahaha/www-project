@@ -377,6 +377,7 @@ export type PollResultDisplay = {
 export type PublicFeedQuery = {
   limit?: number | string;
   cursor?: string;
+  q?: string;
 };
 
 export type ListPublicFeedPollsParams = {
@@ -385,6 +386,7 @@ export type ListPublicFeedPollsParams = {
     publishedAt: Date;
     pollId: string;
   };
+  query?: string;
 };
 
 export type PublicFeedResult = {

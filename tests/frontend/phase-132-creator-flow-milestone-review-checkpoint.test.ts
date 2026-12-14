@@ -28,6 +28,7 @@ const CREATE_POLL_ALLOWED_BODY_KEYS = [
   'eligible_rule_id',
   'closes_at',
   'publish',
+  'final_review_declared',
 ] as const;
 
 function stripJsComments(source: string) {

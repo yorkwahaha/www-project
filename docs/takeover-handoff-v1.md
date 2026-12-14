@@ -50,6 +50,8 @@
 - [x] E. 正式票決策包（`docs/vote-storage-decision-packet-v1.md`，待裁定 D-vote-1～5）
 - [x] 高敏感度護欄：正規化阻擋＋Final Review 宣告（`4818428`，migration 019）
 
+第四批驗證：migrate 至 019 後 PG integration 27 檔 117 通過；`npm test` **639 檔 3,207 通過、0 跳過**（含 8 個 phase payload 測試更新）。一次性 PG 已清理。
+
 ## 第四批工作範圍（2026-12-14 續）
 
 - E. 正式票儲存決策包（docs-only）：威脅模型、讀者清單、候選方案比較、接受條件、需使用者裁定的編號決策。

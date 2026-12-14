@@ -136,6 +136,7 @@ describe('Phase 219 poll creation my polls state copy runtime', () => {
         eligible_rule_id: null,
         closes_at: '2026-06-07T12:00:00.000Z',
         publish: true,
+        final_review_declared: false,
       }),
       credentials: 'same-origin',
     });

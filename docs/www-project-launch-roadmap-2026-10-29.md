@@ -2,6 +2,14 @@
 
 日期：2026-10-29。版本：R2（三人已簽認方向與門檻；第四人待簽認）。
 
+## 接手第十一批（2026-12-14）｜A2–A5：Abuse Review 佇列、Server 瘦身、還原演練、API 參考
+
+已完成：013 abuse review 四表接線（新權限 `abuse:read/write`，處置僅記錄）、server 靜態路由表化＋安全 headers＋metrics token、
+`ops:restore-drill` 自動演練（CI 以 built image 實跑）、`docs/api-reference-v1.md`＋守門測試，
+以及 A6 live 路徑 mock 退場（品質 preview/假 follow/資格 placeholder；ui_state demo 預覽保留）。
+明細見 [第十一批紀錄](./abuse-review-and-server-hardening-batch-11-v1.md)，驗證見 [takeover handoff](./takeover-handoff-v1.md)。
+未做：push、真 staging。整體仍為 **LOCAL_ONLY / RELEASE_NO_GO**，`submissionsPaused: true` 不變。
+
 ## 接手第十批（2026-12-14）｜盤點第 2–4 刀：session 中心、營運硬化、staging 骨架
 
 使用者選定先做盤點五刀中的 2–4（第 1 刀正式票儲存與 D-vote-1～5 維持停收待裁定）。

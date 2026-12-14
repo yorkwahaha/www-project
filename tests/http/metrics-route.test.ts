@@ -39,6 +39,29 @@ describe('metrics endpoint and request log sink', () => {
     });
   });
 
+  it('requires the bearer token for /metrics when one is configured', async () => {
+    const server = createHttpServer({
+      pollService: createPollService(createInMemoryPollRepository()),
+      metrics: true,
+      metricsToken: 'test-metrics-token',
+    });
+
+    await withServer(server, async (baseUrl) => {
+      const noToken = await fetch(`${baseUrl}/metrics`);
+      expect(noToken.status).toBe(404);
+
+      const wrongToken = await fetch(`${baseUrl}/metrics`, {
+        headers: { Authorization: 'Bearer wrong-token' },
+      });
+      expect(wrongToken.status).toBe(404);
+
+      const ok = await fetch(`${baseUrl}/metrics`, {
+        headers: { Authorization: 'Bearer test-metrics-token' },
+      });
+      expect(ok.status).toBe(200);
+    });
+  });
+
   it('emits scrubbed request log records through the configured sink', async () => {
     const records: unknown[] = [];
     const server = createHttpServer({

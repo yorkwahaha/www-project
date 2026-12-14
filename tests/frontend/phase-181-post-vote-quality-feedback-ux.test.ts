@@ -210,7 +210,7 @@ describe('Phase 181 post-vote quality feedback UX', () => {
     expect(findFeedbackAside(root)).toBeTruthy();
   });
 
-  it('keeps demo success on preview-only feedback placeholder', async () => {
+  it('uses the live feedback mount for demo success without a preview placeholder', async () => {
     const { renderVoteSuccess } = await loadVotePageModule();
     const doc = createDocumentObject();
     const root = doc.createElement('div');
@@ -218,8 +218,9 @@ describe('Phase 181 post-vote quality feedback UX', () => {
     renderVoteSuccess(root, 'demo', { demoOnly: true });
 
     const text = collectText(root).join(' ');
-    expect(text).toMatch(/投票後可協助回饋題目品質/);
-    expect(findFeedbackAside(root)).toBeUndefined();
+    expect(text).not.toMatch(/投票後可協助回饋題目品質/);
+    expect(text).not.toMatch(/展示用，尚未開放/);
+    expect(findFeedbackAside(root)).toBeTruthy();
   });
 
   it('does not mount post-vote feedback before vote success in vote-page source', async () => {

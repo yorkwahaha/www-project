@@ -130,3 +130,19 @@
 docker build 成功，一次性容器 smoke：health/metrics 200、投票停收 503、sessions 未登入 401、
 admin 撤銷無憑證 401/持 `user:write` 200、watch 排程多批＋SIGTERM exit 0、備份 verify `ok:true`（172 TOC）。
 一次性容器/網路/image 已清理。未 commit、未 push（待使用者明確指示；分支尚無 upstream）。
+
+## 第十一批工作範圍（2026-12-14 續，使用者選定 A2–A5）
+
+- A2 Abuse Review：013 四表接線（建案/指派/處置/事件連結＋`/admin` 區塊），新權限 `abuse:read/write`，
+  行為者需 `admin_users` active 列；處置僅記錄、不直接執行動作（D-vote-5 另案）。無新 migration。
+- A3 Server 瘦身：42 asset＋11 頁面分支收斂為 `FRONTEND_ASSET_FILES`/`STATIC_PAGE_FILES` 表；
+  JSON/靜態加 nosniff＋Referrer-Policy；`/metrics` 可選 `WWW_METRICS_TOKEN`。
+- A4 還原演練：`ops:restore-drill`（dump→還原隔離庫→migrate→五表列數→清理），CI 以 built image 實跑。
+- A5 API 參考：`docs/api-reference-v1.md`＋守門測試。明細見 `docs/abuse-review-and-server-hardening-batch-11-v1.md`。
+- A6 Mock 退場：live 路徑的品質 preview、假 follow 按鈕、資格 placeholder 已刪（demo 的 ui_state 預覽保留），
+  刪除 `TRUST_LEVEL_PREVIEW_COPY` 與其測試檔；投票成功一律走真實品質回饋 mount。
+- 未做：push、真 staging（待指示/輸入）。
+
+第十一批驗證：`npm test` **650 檔 3,261 通過、0 跳過**（含 A6）；PG integration **122 通過**；
+typecheck、migrate:check（20）、check:frontend（41）exit 0；docker build、base/staging compose config、
+CI YAML 解析通過；drill 本機實跑 `ok:true`。未 commit、未 push。

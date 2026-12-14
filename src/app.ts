@@ -2,6 +2,7 @@ import { createUserAuthResolverFromEnv } from './auth/user-auth-resolver.js';
 import { createProductionCredentialVerifierFromEnv } from './auth/production-credential-verifier.js';
 import { createAdminCorrectionServices } from './admin/create-admin-correction-services.js';
 import { createPgAbuseAuditEventRepository } from './abuse/audit.js';
+import { createPgAbuseReviewRepository } from './abuse/review-repository.js';
 import { createCreatorSessionConfigFromEnv } from './creator-sessions/config.js';
 import { createPgCreatorSessionRepository } from './creator-sessions/repository.js';
 import { createCreatorSessionService } from './creator-sessions/service.js';
@@ -78,9 +79,13 @@ export function createApp(): WwwApp {
           createHttpRateLimitOptionsFromEnv(),
         ),
         abuseAudit: createPgAbuseAuditEventRepository(pool),
+        abuseReviewRepository: createPgAbuseReviewRepository(pool),
         userSessionRepository,
         requestLog: productionLike,
         metrics: productionLike,
+        metricsToken: process.env.WWW_METRICS_TOKEN?.trim()
+          ? process.env.WWW_METRICS_TOKEN
+          : undefined,
         checkReady: () => checkDatabaseReady(),
         creatorSession: {
           config: creatorSessionConfig,

@@ -180,8 +180,15 @@ describe('Phase 103 profile completion prompt runtime guard', () => {
     expect(promptSource).not.toMatch(
       /\/registration|\/login\/session|\/vote|reference-answer|PUT \/users\/me\/profile|display_name|window\.location|location\.assign|location\.replace/i,
     );
-    expect(serverSource).toContain('/frontend/profile-completion-prompt.js');
-    expect(serverSource).not.toMatch(
+    expect(serverSource).toContain("'profile-completion-prompt.js'");
+    // Exclude bare FRONTEND_ASSET_FILES entries: asset filenames in the
+    // set are served by the generic static handler, not entangled with
+    // registration/vote routing.
+    const serverRoutingSurface = serverSource
+      .split('\n')
+      .filter((line) => !/^\s*'[^']+\.(js|css)',?\s*$/.test(line))
+      .join('\n');
+    expect(serverRoutingSurface).not.toMatch(
       /profile-completion-prompt[\s\S]*POST \/registration|profile-completion-prompt[\s\S]*vote-by-index/i,
     );
   });

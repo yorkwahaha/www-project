@@ -196,8 +196,8 @@ describe('Phase 247 public share link runtime review checkpoint', () => {
     const serverSource = await readFile(join(process.cwd(), 'src/http/server.ts'), 'utf8');
     const matches = serverSource.match(/public-share-link-layout\.js/g) ?? [];
 
-    expect(matches.length).toBe(2);
-    expect(serverSource).toContain("path === '/frontend/public-share-link-layout.js'");
+    expect(matches.length).toBe(1);
+    expect(serverSource).toContain("'public-share-link-layout.js'");
     expect(serverSource).toContain("sendPublicFile(");
     expect(serverSource).not.toContain("path === '/api/share");
   });

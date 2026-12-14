@@ -26,8 +26,8 @@ describe('Phase 308 hydrated homepage visual review checkpoint (static guards)',
     const server = await readFile(join(process.cwd(), SERVER_TS), 'utf8');
     const smoke = await readFile(join(process.cwd(), SMOKE_SCRIPT), 'utf8');
 
-    expect(server).toContain("path === '/frontend/public-mvp-home.js'");
-    expect(server).toContain("path === '/frontend/home-feed.js'");
+    expect(server).toContain("'public-mvp-home.js'");
+    expect(server).toContain("'home-feed.js'");
     expect(smoke).toContain('/frontend/public-mvp-home.js');
     expect(smoke).toContain('/frontend/home-feed.js');
     expect(smoke).toContain('fetchHomeFeedPage');

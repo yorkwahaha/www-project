@@ -16,7 +16,7 @@ RUN npm ci --omit=dev && npm cache clean --force \
 COPY --from=build /app/dist ./dist
 COPY public ./public
 COPY migrations ./migrations
-COPY scripts/migrate.mjs scripts/audit-f05-split-rows.mjs scripts/purge-expired-data.mjs scripts/backup-pg.mjs scripts/verify-backup.mjs ./scripts/
+COPY scripts/migrate.mjs scripts/audit-f05-split-rows.mjs scripts/purge-expired-data.mjs scripts/backup-pg.mjs scripts/verify-backup.mjs scripts/restore-drill.mjs ./scripts/
 RUN mkdir -p /backups /backups-offsite && chown node:node /backups /backups-offsite
 USER node
 EXPOSE 3000

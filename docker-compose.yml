@@ -30,6 +30,7 @@ services:
       # Operator-provisioned credentials (see docs/operator-invitation-runbook.md).
       USER_AUTH_CREDENTIALS_JSON: ${USER_AUTH_CREDENTIALS_JSON:-}
       ADMIN_AUTH_CREDENTIALS_JSON: ${ADMIN_AUTH_CREDENTIALS_JSON:-}
+      WWW_METRICS_TOKEN: ${WWW_METRICS_TOKEN:-}
     ports:
       - '127.0.0.1:${PORT:-3000}:3000'
     restart: unless-stopped

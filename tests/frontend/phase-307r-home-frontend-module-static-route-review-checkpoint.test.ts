@@ -23,10 +23,11 @@ describe('Phase 307-R home frontend module static route review checkpoint (stati
     const server = await readFile(join(process.cwd(), SERVER_TS), 'utf8');
 
     for (const route of HOME_MODULE_ROUTES) {
+      const assetName = route.replace('/frontend/', '');
       expect(server, `server.ts should serve ${route}`).toContain(
-        `path === '${route}'`,
+        `'${assetName}'`,
       );
-      const blockStart = server.indexOf(`path === '${route}'`);
+      const blockStart = server.indexOf("path.startsWith('/frontend/')");
       expect(blockStart).toBeGreaterThan(-1);
       const routeBlock = server.slice(blockStart, blockStart + 280);
       expect(routeBlock, `${route} should use sendPublicFile only`).toContain(
@@ -57,7 +58,7 @@ describe('Phase 307-R home frontend module static route review checkpoint (stati
 
     for (const route of SITE_CHROME_ROUTES_STILL_MISSING) {
       expect(server, `${route} registered after Phase 310 (FU-307-01 closed)`).toContain(
-        `path === '${route}'`,
+        `'${route.replace('/frontend/', '')}'`,
       );
     }
 

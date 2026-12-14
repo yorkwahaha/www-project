@@ -52,7 +52,9 @@ describe('Phase 312 public MVP release readiness checkpoint (static guards)', ()
       ...SITE_CHROME_MODULE_ROUTES,
       ...RESULTS_RUNTIME_MODULE_ROUTES,
     ]) {
-      expect(server, `server.ts should serve ${route}`).toContain(`path === '${route}'`);
+      expect(server, `server.ts should serve ${route}`).toContain(
+        `'${route.replace('/frontend/', '')}'`,
+      );
       expect(smoke, `smoke should fetch ${route}`).toContain(route);
     }
   });

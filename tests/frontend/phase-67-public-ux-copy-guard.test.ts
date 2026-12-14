@@ -60,14 +60,21 @@ describe('Phase 67 public profile eligibility UX copy guard', () => {
   });
 
   it('describes live vote guidance with profile link, not "not yet open"', async () => {
+    const hintsSource = await readFile(
+      join(process.cwd(), 'public/frontend/official-vote-pre-vote-hints.js'),
+      'utf8',
+    );
     const source = await readFile(
       join(process.cwd(), 'public/frontend/policy-ui-placeholders.js'),
       'utf8',
     );
 
+    // Live guidance now comes from the real pre-vote hint mount (profile
+    // link), not the retired eligibility placeholder panel. The remaining
+    // 正式投票提醒 panel is the demo-only ineligible ui_state preview.
+    expect(hintsSource).toContain("profile: { href: '/profile'");
+    expect(hintsSource).not.toContain('尚未開放');
     expect(source).toContain('正式投票提醒');
-    expect(source).toContain("profileLink.href = '/profile'");
-    expect(source).toContain('profileHelpFields');
     expect(source).not.toContain('真實資格判斷尚未開放');
     expect(source).not.toMatch(/符合資格|不符合資格/);
     expect(source).not.toMatch(FORBIDDEN_COPY);

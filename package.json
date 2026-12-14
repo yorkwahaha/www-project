@@ -25,7 +25,8 @@
     "ops:purge-expired": "node scripts/purge-expired-data.mjs",
     "check:frontend": "node scripts/check-frontend-syntax.mjs",
     "ops:backup": "node scripts/backup-pg.mjs",
-    "ops:verify-backup": "node scripts/verify-backup.mjs"
+    "ops:verify-backup": "node scripts/verify-backup.mjs",
+    "ops:restore-drill": "node scripts/restore-drill.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.29",

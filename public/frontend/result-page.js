@@ -62,7 +62,6 @@ import {
 import {
   POLICY_UI_COPY,
   applyResultUiMockState,
-  isCollectingUiMockState,
   mountUiMockPreviewChrome,
   parseUiMockState,
   renderCollectingPolicyExtras,
@@ -465,7 +464,7 @@ export function renderResultDisplay(
     renderCollectingStatusBlock(root);
     if (normalized.options.length === 0) {
       if (attachPolicyExtras) {
-        renderResultPagePolicyExtras(root, { collecting: true });
+        renderResultPagePolicyExtras(root);
       }
       syncResultsAggregateRevealPresentation(root, normalized.mode);
       return;
@@ -474,7 +473,7 @@ export function renderResultDisplay(
       headingText: PUBLIC_RESULTS_PUBLIC_OPTIONS_HEADING,
     });
     if (attachPolicyExtras) {
-      renderResultPagePolicyExtras(root, { collecting: true });
+      renderResultPagePolicyExtras(root);
     }
     syncResultsAggregateRevealPresentation(root, normalized.mode);
     return;
@@ -487,7 +486,7 @@ export function renderResultDisplay(
     });
     if (normalized.options.length === 0) {
       if (attachPolicyExtras) {
-        renderResultPagePolicyExtras(root, { collecting: false });
+        renderResultPagePolicyExtras(root);
       }
       syncResultsAggregateRevealPresentation(root, normalized.mode);
       return;
@@ -496,7 +495,7 @@ export function renderResultDisplay(
       headingText: PUBLIC_RESULTS_POLL_OPTIONS_HEADING,
     });
     if (attachPolicyExtras) {
-      renderResultPagePolicyExtras(root, { collecting: false });
+      renderResultPagePolicyExtras(root);
     }
     syncResultsAggregateRevealPresentation(root, normalized.mode);
     return;
@@ -512,7 +511,7 @@ export function renderResultDisplay(
   if (normalized.options.length === 0) {
     appendText(root, 'p', RESULTS_EMPTY_AGGREGATE_MESSAGE, 'result-empty');
     if (attachPolicyExtras) {
-      renderResultPagePolicyExtras(root, { collecting: false });
+      renderResultPagePolicyExtras(root);
     }
     syncResultsAggregateRevealPresentation(root, normalized.mode);
     return;
@@ -532,7 +531,7 @@ export function renderResultDisplay(
   }
 
   if (attachPolicyExtras) {
-    renderResultPagePolicyExtras(root, { collecting: false });
+    renderResultPagePolicyExtras(root);
   }
   syncResultsAggregateRevealPresentation(root, normalized.mode);
 }
@@ -653,18 +652,10 @@ function paintResultPageFromPayload(pageContext, result) {
     renderResultDisplay(root, mockApply.payload ?? result, {
       attachPolicyExtras: false,
     });
-    const displayPayload = mockApply.payload ?? result;
-    const collecting =
-      uiMockState != null
-        ? isCollectingUiMockState(uiMockState)
-        : isCollectingResult(displayPayload);
     if (uiMockState && uiMockState !== 'collecting') {
       renderUiMockStatePanel(root, uiMockState);
     }
     renderResultPagePolicyExtras(root, {
-      collecting,
-      skipFollowPanel:
-        uiMockState === 'followed' || uiMockState === 'ineligible',
       skipGlossary: Boolean(uiMockState) || demoOnly,
     });
   } else {

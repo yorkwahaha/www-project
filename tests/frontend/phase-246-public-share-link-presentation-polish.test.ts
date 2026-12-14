@@ -244,8 +244,8 @@ describe('Phase 246 public share link presentation polish', () => {
   it('serves share link layout module from public static route', async () => {
     const serverSource = await readFile(join(process.cwd(), 'src/http/server.ts'), 'utf8');
 
-    expect(serverSource).toContain("path === '/frontend/public-share-link-layout.js'");
-    expect(serverSource).toContain("'frontend/public-share-link-layout.js'");
+    expect(serverSource).toContain("'public-share-link-layout.js'");
+    expect(serverSource).toContain('`frontend/${assetName}`');
   });
 
   it('keeps touched runtime modules free of forbidden storage and tracking', async () => {

@@ -117,7 +117,11 @@ describe('Phase 180-R quality feedback write API runtime review checkpoint', () 
     // guard is about API route/handler entanglement, so exclude asset lines.
     const apiRoutingSurface = server
       .split('\n')
-      .filter((line) => !line.includes('frontend/'))
+      .filter(
+        (line) =>
+          !line.includes('frontend/') &&
+          !/^\s*'[^']+\.(js|css)',?\s*$/.test(line),
+      )
       .join('\n');
     expect(apiRoutingSurface).not.toMatch(
       /quality-feedback[\s\S]*official-vote|official-vote[\s\S]*quality-feedback/i,

@@ -1,34 +1,11 @@
 /**
- * Phase 41A / 42B — policy-aligned copy and mock UI placeholders (no API/persistence).
+ * Policy copy plus demo-only `ui_state` preview helpers (no API/persistence).
+ * Batch 11 retired the live-path mocks superseded by real features
+ * (quality-feedback preview, follow teaser button, eligibility placeholder
+ * panel); the explicitly bannered ui_state previews remain for demos.
  */
 
 import { createHelpIcon, createMascot, HELP_COPY } from './public-mvp-layout.js';
-
-/** Phase 45 — trust level policy preview (documentation-aligned; not enforced). */
-export const TRUST_LEVEL_PREVIEW_COPY = {
-  createLead:
-    'Lv.1 註冊用戶可發起一般問卷；政治／高風險類別需更高信任並經事前審核。目前為公開展示版，送出僅檢查欄位，不會儲存資料。',
-  voteLead:
-    '正式投票可能需要登入；收集中不顯示期中結果。投票是否計票以送出當下系統判定為準。',
-  myPollsLead:
-    '發起額度與品質點數目前以範例資料展示，非真實帳號數值；優質題目看的是多種品質訊號，不是單純按讚。',
-};
-
-/** Phase 45 follow-up — post-vote quality feedback (policy preview only). */
-export const QUALITY_FEEDBACK_PREVIEW = {
-  prompt: '你覺得這個問題如何？可複選',
-  positiveTags: [
-    '題目清楚',
-    '無刻意誤導',
-    '有參考價值／值得省思',
-    '新奇有趣',
-    '中立客觀',
-    '我想看結果',
-  ],
-  softNeutralTag: '有點無言／不知道該怎麼說',
-  footnote:
-    '優質題目看的是多種品質訊號，不是單純按讚。此項功能將在登入與計分完成後開放。',
-};
 
 export const POLICY_UI_COPY = {
   collectingBadge: '收集中',
@@ -196,145 +173,30 @@ export function renderLifecyclePolicyPanel(parent) {
   return section;
 }
 
-export function renderEligibilityPlaceholderPanel(parent) {
-  const doc = parent.ownerDocument;
-  const { section } = createPolicyPanel(doc, {
-    title: '正式投票提醒',
-    badge: 'Official Vote',
-    badgeClass: 'mvp-badge mvp-badge-muted',
-    mascotVariant: 'idle',
-    titleHelp: {
-      label: '投票如何處理',
-      text: HELP_COPY.eligibility,
-    },
-  });
-
-  const list = doc.createElement('ul');
-  list.className = 'policy-field-list';
-  for (const item of [
-    '送出投票後才由系統在當下處理。',
-    '頁面不預先顯示條件細節或判定結果。',
-    '若需要補充基本個人資料，可從個人資料頁更新。',
-  ]) {
-    const li = doc.createElement('li');
-    li.textContent = item;
-    list.append(li);
-  }
-  section.append(list);
-
-  appendParagraph(section, POLICY_UI_COPY.eligibilitySelfReport);
-  appendParagraph(section, POLICY_UI_COPY.profileHelpFields);
-  appendParagraph(section, POLICY_UI_COPY.eligibilityIneligible, 'policy-panel-text policy-panel-muted');
-
-  const profileLink = doc.createElement('a');
-  profileLink.className = 'mvp-action-link';
-  profileLink.href = '/profile';
-  profileLink.textContent = '前往個人資料';
-  section.append(profileLink);
-
-  parent.append(section);
-  return section;
-}
-
 export function renderCollectingPolicyExtras(block) {
   appendParagraph(block, POLICY_UI_COPY.collectingBeforeReveal, 'result-collecting-why');
   appendParagraph(block, POLICY_UI_COPY.votePrivacy, 'result-collecting-privacy');
 }
 
-export function renderResultPagePolicyExtras(
-  root,
-  { collecting, skipFollowPanel = false, skipGlossary = false } = {},
-) {
+export function renderResultPagePolicyExtras(root, { skipGlossary = false } = {}) {
+  if (skipGlossary) {
+    return;
+  }
   const doc = root.ownerDocument;
   const wrap = doc.createElement('aside');
   wrap.className = 'mvp-policy-aside';
   wrap.setAttribute('aria-label', '政策說明');
 
-  if (collecting && !skipFollowPanel) {
-    const { section: followPanel } = createPolicyPanel(doc, {
-      title: '收集中 — 可關注結果',
-      badge: '站內通知（範例）',
-      badgeClass: 'mvp-badge mvp-badge-followed',
-      mascotVariant: 'followed',
-      titleHelp: {
-        label: '關注結果說明',
-        text: HELP_COPY.followNotify,
-      },
-    });
-    appendParagraph(followPanel, POLICY_UI_COPY.followWhileCollecting);
-    renderMockFollowButton(followPanel, { compact: false });
-    wrap.append(followPanel);
-  }
+  const { section: glossary } = createPolicyPanel(doc, {
+    title: '名詞對照',
+    mascotVariant: 'locked',
+  });
+  appendPanelClass(glossary, 'mvp-policy-panel-compact');
+  appendParagraph(glossary, POLICY_UI_COPY.closeVsLock);
+  appendParagraph(glossary, POLICY_UI_COPY.cancelVsUnpublish);
+  wrap.append(glossary);
 
-  if (!skipGlossary) {
-    const { section: glossary } = createPolicyPanel(doc, {
-      title: '名詞對照',
-      mascotVariant: 'locked',
-    });
-    appendPanelClass(glossary, 'mvp-policy-panel-compact');
-    appendParagraph(glossary, POLICY_UI_COPY.closeVsLock);
-    appendParagraph(glossary, POLICY_UI_COPY.cancelVsUnpublish);
-    wrap.append(glossary);
-  }
-
-  if (wrap.children.length > 0) {
-    root.append(wrap);
-  }
-}
-
-export function renderVoteSuccessPolicyExtras(root) {
-  renderMockFollowButton(root, { compact: false });
-}
-
-/** Disabled chip preview after vote success (no persistence or scoring). */
-export function renderVoteQualityFeedbackPreview(parent) {
-  const doc = parent.ownerDocument;
-  const wrap = doc.createElement('aside');
-  wrap.className = 'mvp-quality-feedback-preview';
-  wrap.setAttribute('aria-label', '投票後題目品質回饋（展示用）');
-
-  const heading = doc.createElement('h3');
-  heading.className = 'mvp-quality-feedback-preview-title';
-  heading.textContent = '投票後可協助回饋題目品質';
-  wrap.append(heading);
-
-  const prompt = doc.createElement('p');
-  prompt.className = 'mvp-meta mvp-quality-feedback-preview-prompt';
-  prompt.textContent = `${QUALITY_FEEDBACK_PREVIEW.prompt}（展示用，尚未開放）`;
-  wrap.append(prompt);
-
-  const chips = doc.createElement('div');
-  chips.className = 'mvp-quality-feedback-chips';
-  chips.setAttribute('role', 'group');
-  chips.setAttribute('aria-label', QUALITY_FEEDBACK_PREVIEW.prompt);
-
-  for (const label of QUALITY_FEEDBACK_PREVIEW.positiveTags) {
-    const chip = doc.createElement('button');
-    chip.type = 'button';
-    chip.className = 'mvp-quality-feedback-chip';
-    chip.disabled = true;
-    chip.setAttribute('aria-disabled', 'true');
-    chip.textContent = label;
-    chips.append(chip);
-  }
-
-  const neutral = doc.createElement('button');
-  neutral.type = 'button';
-  neutral.className = 'mvp-quality-feedback-chip mvp-quality-feedback-chip--neutral';
-  neutral.disabled = true;
-  neutral.setAttribute('aria-disabled', 'true');
-  neutral.textContent = QUALITY_FEEDBACK_PREVIEW.softNeutralTag;
-  chips.append(neutral);
-
-  wrap.append(chips);
-
-  const note = doc.createElement('p');
-  note.className = 'mvp-meta mvp-quality-feedback-preview-note';
-  note.textContent = QUALITY_FEEDBACK_PREVIEW.footnote;
-  wrap.append(note);
-
-  parent.append(wrap);
-  return wrap;
+  root.append(wrap);
 }
 
 /** Phase 41B — querystring `ui_state` preview (no API/persistence). */
@@ -653,6 +515,9 @@ export function renderVotePagePolicyPanels(parent, options = {}) {
   parent.replaceChildren();
   renderLifecyclePolicyPanel(parent);
 
+  // Live flow (no ui_state): the lifecycle panel above is the only policy
+  // panel. Eligibility hints are rendered by the real pre-vote hint mount,
+  // and there is no follow feature to teaser (batch 11 mock retirement).
   if (mockState === 'ineligible') {
     const doc = parent.ownerDocument;
     const { section } = createPolicyPanel(doc, {
@@ -665,23 +530,18 @@ export function renderVotePagePolicyPanels(parent, options = {}) {
     appendParagraph(section, POLICY_UI_COPY.eligibilitySelfReport);
     appendParagraph(section, POLICY_UI_COPY.eligibilityIneligible);
     parent.append(section);
-  } else {
-    renderEligibilityPlaceholderPanel(parent);
+    return;
   }
 
-  const doc = parent.ownerDocument;
-  const { section: followSection } = createPolicyPanel(doc, {
-    title: mockState === 'followed' ? '已關注結果' : '關注結果',
-    badge: mockState === 'followed' ? '已關注' : '站內通知（範例）',
-    badgeClass:
-      mockState === 'followed'
-        ? 'mvp-badge mvp-badge-followed'
-        : 'mvp-badge mvp-badge-muted',
-    mascotVariant: 'followed',
-    titleHelp: { label: '關注結果', text: HELP_COPY.followNotify },
-  });
-
   if (mockState === 'followed') {
+    const doc = parent.ownerDocument;
+    const { section: followSection } = createPolicyPanel(doc, {
+      title: '已關注結果',
+      badge: '已關注',
+      badgeClass: 'mvp-badge mvp-badge-followed',
+      mascotVariant: 'followed',
+      titleHelp: { label: '關注結果', text: HELP_COPY.followNotify },
+    });
     appendParagraph(
       followSection,
       '已關注結果公開通知（站內，範例）。暫不投票時仍可等待結果公開。',
@@ -690,14 +550,8 @@ export function renderVotePagePolicyPanels(parent, options = {}) {
     chip.className = 'ui-mock-followed-chip';
     chip.textContent = '已關注結果 · 站內通知（範例）';
     followSection.append(chip);
-  } else {
-    appendParagraph(
-      followSection,
-      '可於結果公開後查看彙總；站內通知將在登入與通知系統完成後開放，不含 Email／推播。',
-    );
-    renderMockFollowButton(followSection);
+    parent.append(followSection);
   }
-  parent.append(followSection);
 }
 
 export function applyVotePageUiMockState({

@@ -63,6 +63,71 @@
         <button type="submit">撤銷全部登入</button>
       </form>
 
+      <section id="admin-abuse-panel" class="mvp-form" aria-label="濫用審查佇列">
+        <h2>濫用審查佇列</h2>
+        <p class="mvp-form-hint">需要 abuse:read（檢視）與 abuse:write（建案/處置）。處置僅記錄決策與案件狀態，不直接變更問卷或帳號狀態；審查不得推測個別投票選項。</p>
+        <div class="mvp-form-actions">
+          <button id="admin-abuse-refresh" type="button">重新整理案件佇列</button>
+        </div>
+        <ul id="admin-abuse-cases"></ul>
+        <p id="admin-abuse-detail" class="mvp-meta" role="status"></p>
+      </section>
+
+      <form id="admin-abuse-create-form" class="mvp-form">
+        <h2>建立審查案件</h2>
+        <label for="admin-abuse-create-type">案件類型</label>
+        <select id="admin-abuse-create-type">
+          <option value="vote_abuse">vote_abuse</option>
+          <option value="coordinated_attack">coordinated_attack</option>
+          <option value="malicious_poll">malicious_poll</option>
+          <option value="account_abuse">account_abuse</option>
+          <option value="appeal">appeal</option>
+        </select>
+        <label for="admin-abuse-create-target-type">對象類型</label>
+        <select id="admin-abuse-create-target-type">
+          <option value="poll">poll</option>
+          <option value="user">user</option>
+          <option value="creator">creator</option>
+          <option value="http_client">http_client</option>
+          <option value="system">system</option>
+          <option value="admin">admin</option>
+        </select>
+        <label for="admin-abuse-create-target-id">對象 ID（選填）</label>
+        <input id="admin-abuse-create-target-id" type="text" autocomplete="off">
+        <label for="admin-abuse-create-poll-id">關聯問卷 ID（選填）</label>
+        <input id="admin-abuse-create-poll-id" type="text" autocomplete="off">
+        <label for="admin-abuse-create-summary">摘要</label>
+        <textarea id="admin-abuse-create-summary" required></textarea>
+        <label for="admin-abuse-create-event-ids">稽核事件 ID（逗號分隔，選填）</label>
+        <input id="admin-abuse-create-event-ids" type="text" autocomplete="off">
+        <button type="submit">建立案件</button>
+      </form>
+
+      <form id="admin-abuse-action-form" class="mvp-form" hidden>
+        <h2>記錄處置</h2>
+        <input id="admin-abuse-action-case-id" type="hidden">
+        <label for="admin-abuse-action-type">處置類型</label>
+        <select id="admin-abuse-action-type">
+          <option value="assign">assign（指派）</option>
+          <option value="request_context">request_context</option>
+          <option value="warn">warn</option>
+          <option value="limit">limit</option>
+          <option value="suspend">suspend（僅記錄）</option>
+          <option value="restore">restore（僅記錄）</option>
+          <option value="escalate">escalate</option>
+          <option value="dismiss">dismiss（結案）</option>
+          <option value="resolve">resolve（結案）</option>
+          <option value="appeal_received">appeal_received</option>
+        </select>
+        <label for="admin-abuse-action-assigned">指派給（assign 時必填，管理員 ID）</label>
+        <input id="admin-abuse-action-assigned" type="text" autocomplete="off">
+        <label for="admin-abuse-action-reason-code">理由代碼</label>
+        <input id="admin-abuse-action-reason-code" type="text" autocomplete="off" required>
+        <label for="admin-abuse-action-reason-text">理由說明</label>
+        <textarea id="admin-abuse-action-reason-text" required></textarea>
+        <button type="submit">記錄處置</button>
+      </form>
+
       <form id="admin-decision-form" class="mvp-form" hidden>
         <fieldset>
           <legend>我的決定（獨立盲審，定案前看不到他人決定）</legend>

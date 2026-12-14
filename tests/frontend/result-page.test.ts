@@ -207,7 +207,7 @@ describe('public result page', () => {
     expect(text).toMatch(/目前公開的選項/);
     expect(text).toContain('選項甲');
     expect(text).toContain('選項乙');
-    expect(text).toMatch(/關注結果|站內通知/);
+    expect(text).not.toMatch(/關注結果|站內通知/);
     expect(text).not.toMatch(/不代表投票失敗|狀態：收集中/);
     expect(text).not.toMatch(/0\s*票|0%/);
     expect(text).not.toMatch(/option_id|shard|token/i);

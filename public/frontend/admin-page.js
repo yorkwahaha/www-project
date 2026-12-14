@@ -150,6 +150,72 @@ export async function revokeUserSessions(
   return response.json();
 }
 
+export async function listAbuseCases(
+  { status } = {},
+  { fetchImpl = globalThis.fetch } = {},
+) {
+  const query = status ? `?status=${encodeURIComponent(status)}` : '';
+  const response = await fetchImpl(`/admin/abuse-cases${query}`, {
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: authHeaders(),
+  });
+  if (!response.ok) {
+    throw new Error('Unable to load abuse cases');
+  }
+  return response.json();
+}
+
+export async function createAbuseCase(payload, { fetchImpl = globalThis.fetch } = {}) {
+  const response = await fetchImpl('/admin/abuse-cases', {
+    method: 'POST',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error('Unable to create abuse case');
+  }
+  return response.json();
+}
+
+export async function getAbuseCase(caseId, { fetchImpl = globalThis.fetch } = {}) {
+  const response = await fetchImpl(
+    `/admin/abuse-cases/${encodeURIComponent(caseId)}`,
+    {
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: authHeaders(),
+    },
+  );
+  if (!response.ok) {
+    throw new Error('Unable to load abuse case');
+  }
+  return response.json();
+}
+
+export async function recordAbuseCaseAction(
+  caseId,
+  payload,
+  { fetchImpl = globalThis.fetch } = {},
+) {
+  const response = await fetchImpl(
+    `/admin/abuse-cases/${encodeURIComponent(caseId)}/actions`,
+    {
+      method: 'POST',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    },
+  );
+  if (!response.ok) {
+    throw new Error('Unable to record abuse case action');
+  }
+  return response.json();
+}
+
 export function renderCorrectionAudit(root, auditList, { onReview } = {}) {
   root.replaceChildren();
   const items = Array.isArray(auditList?.items) ? auditList.items : [];
@@ -355,6 +421,123 @@ export async function bootstrapAdminPage({
       status.textContent = `已撤銷該使用者 ${result?.revoked_count ?? 0} 個登入工作階段（需要 user:write 權限）。`;
     } catch {
       status.textContent = '撤銷失敗，請確認憑證權限（user:write）與使用者 ID 後再試。';
+    }
+  });
+
+  const abuseList = documentObject.getElementById('admin-abuse-cases');
+  const abuseDetail = documentObject.getElementById('admin-abuse-detail');
+  async function refreshAbuseList() {
+    if (!abuseList) {
+      return;
+    }
+    try {
+      const result = await listAbuseCases({}, { fetchImpl });
+      abuseList.replaceChildren();
+      const cases = Array.isArray(result?.cases) ? result.cases : [];
+      if (cases.length === 0) {
+        const empty = documentObject.createElement('li');
+        empty.textContent = '目前沒有審查案件。';
+        abuseList.appendChild(empty);
+        return;
+      }
+      for (const abuseCase of cases) {
+        const item = documentObject.createElement('li');
+        const label = documentObject.createElement('span');
+        label.textContent =
+          `${abuseCase.case_type} · ${abuseCase.status} · ` +
+          `${String(abuseCase.created_at ?? '').slice(0, 16).replace('T', ' ')} · ` +
+          `${abuseCase.summary ?? ''}`;
+        item.appendChild(label);
+        const viewButton = documentObject.createElement('button');
+        viewButton.type = 'button';
+        viewButton.textContent = '檢視';
+        viewButton.addEventListener('click', async () => {
+          try {
+            const detail = await getAbuseCase(abuseCase.case_id, { fetchImpl });
+            if (abuseDetail) {
+              abuseDetail.textContent =
+                `案件 ${String(detail.case?.case_id ?? abuseCase.case_id).slice(0, 8)}… ` +
+                `狀態 ${detail.case?.status ?? ''}，處置紀錄 ${detail.actions?.length ?? 0} 筆，` +
+                `稽核事件 ${detail.event_ids?.length ?? 0} 筆。`;
+            }
+            const caseIdInput = documentObject.getElementById('admin-abuse-action-case-id');
+            if (caseIdInput) {
+              caseIdInput.value = abuseCase.case_id;
+            }
+            const actionForm = documentObject.getElementById('admin-abuse-action-form');
+            if (actionForm) {
+              actionForm.hidden = false;
+            }
+          } catch {
+            if (abuseDetail) {
+              abuseDetail.textContent = '無法載入案件明細，請確認憑證（abuse:read）後再試。';
+            }
+          }
+        });
+        item.appendChild(viewButton);
+        abuseList.appendChild(item);
+      }
+    } catch {
+      if (abuseDetail) {
+        abuseDetail.textContent = '無法載入案件佇列，請確認憑證（abuse:read）後再試。';
+      }
+    }
+  }
+  documentObject.getElementById('admin-abuse-refresh')?.addEventListener('click', () => {
+    void refreshAbuseList();
+  });
+
+  const abuseCreateForm = documentObject.getElementById('admin-abuse-create-form');
+  abuseCreateForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const read = (id) => documentObject.getElementById(id)?.value?.trim() ?? '';
+    status.textContent = '建立案件中…';
+    try {
+      const eventIds = read('admin-abuse-create-event-ids')
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean);
+      const payload = {
+        case_type: read('admin-abuse-create-type'),
+        target_type: read('admin-abuse-create-target-type'),
+        summary: read('admin-abuse-create-summary'),
+      };
+      const targetId = read('admin-abuse-create-target-id');
+      if (targetId) payload.target_id = targetId;
+      const pollId = read('admin-abuse-create-poll-id');
+      if (pollId) payload.poll_id = pollId;
+      if (eventIds.length > 0) payload.event_ids = eventIds;
+      const created = await createAbuseCase(payload, { fetchImpl });
+      status.textContent = `已建立案件：${created.case_id ?? ''}`;
+      await refreshAbuseList();
+    } catch {
+      status.textContent = '建立案件失敗，請確認欄位與憑證（abuse:write）後再試。';
+    }
+  });
+
+  const abuseActionForm = documentObject.getElementById('admin-abuse-action-form');
+  abuseActionForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const read = (id) => documentObject.getElementById(id)?.value?.trim() ?? '';
+    const caseId = read('admin-abuse-action-case-id');
+    if (!caseId) {
+      status.textContent = '請先檢視一個案件再記錄處置。';
+      return;
+    }
+    status.textContent = '記錄處置中…';
+    try {
+      const payload = {
+        action_type: read('admin-abuse-action-type'),
+        reason_code: read('admin-abuse-action-reason-code'),
+        reason_text: read('admin-abuse-action-reason-text'),
+      };
+      const assigned = read('admin-abuse-action-assigned');
+      if (assigned) payload.assigned_admin_id = assigned;
+      const result = await recordAbuseCaseAction(caseId, payload, { fetchImpl });
+      status.textContent = `已記錄處置，案件狀態：${result.status ?? ''}`;
+      await refreshAbuseList();
+    } catch {
+      status.textContent = '記錄處置失敗，請確認案件狀態與憑證（abuse:write）後再試。';
     }
   });
 

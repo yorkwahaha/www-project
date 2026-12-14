@@ -80,12 +80,11 @@ describe('Phase 181-R post-vote quality feedback UX runtime review checkpoint', 
     expect(source).toContain('for (const label of QUALITY_FEEDBACK_MVP_TAGS)');
   });
 
-  it('confirms vote-page mounts live feedback only after success and keeps demo preview', async () => {
+  it('confirms vote-page mounts live feedback only after success in demo and live modes', async () => {
     const source = await readFile(join(process.cwd(), VOTE_PAGE), 'utf8');
 
     expect(source).toMatch(/function renderVoteSuccess[\s\S]*mountPostVoteQualityFeedback/);
-    expect(source).toContain('renderVoteQualityFeedbackPreview(root)');
-    expect(source).toMatch(/if \(demoOnly\)[\s\S]*renderVoteQualityFeedbackPreview/);
+    expect(source).not.toContain('renderVoteQualityFeedbackPreview');
     expect(source).not.toMatch(
       /form\.addEventListener\('submit'[\s\S]*mountPostVoteQualityFeedback/,
     );

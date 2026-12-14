@@ -25,10 +25,11 @@ describe('Phase 310-R site chrome results module route review checkpoint (static
     const server = await readFile(join(process.cwd(), SERVER_TS), 'utf8');
 
     for (const route of PHASE_310_MODULE_ROUTES) {
+      const assetName = route.replace('/frontend/', '');
       expect(server, `server.ts should serve ${route}`).toContain(
-        `path === '${route}'`,
+        `'${assetName}'`,
       );
-      const blockStart = server.indexOf(`path === '${route}'`);
+      const blockStart = server.indexOf("path.startsWith('/frontend/')");
       expect(blockStart).toBeGreaterThan(-1);
       const routeBlock = server.slice(blockStart, blockStart + 280);
       expect(routeBlock, `${route} should use sendPublicFile only`).toContain(

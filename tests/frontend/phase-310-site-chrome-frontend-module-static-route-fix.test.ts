@@ -27,14 +27,14 @@ describe('Phase 310 site chrome frontend module static route fix', () => {
     const server = await readFile(join(process.cwd(), SERVER_TS), 'utf8');
 
     for (const route of SITE_CHROME_MODULE_ROUTES) {
+      const assetName = route.replace('/frontend/', '');
       expect(server, `server.ts should serve ${route}`).toContain(
-        `path === '${route}'`,
+        `'${assetName}'`,
       );
-      expect(server, `server.ts should sendPublicFile for ${route}`).toMatch(
-        new RegExp(
-          `sendPublicFile\\([\\s\\S]*?['"]frontend/${route.replace('/frontend/', '')}['"]`,
-        ),
+      expect(server, `server.ts should sendPublicFile for ${route}`).toContain(
+        '`frontend/${assetName}`',
       );
+      expect(server).toContain('FRONTEND_ASSET_FILES.has(assetName)');
     }
   });
 
@@ -43,7 +43,7 @@ describe('Phase 310 site chrome frontend module static route fix', () => {
 
     for (const route of RESULTS_RUNTIME_MODULE_ROUTES) {
       expect(server, `server.ts should serve ${route}`).toContain(
-        `path === '${route}'`,
+        `'${route.replace('/frontend/', '')}'`,
       );
     }
   });

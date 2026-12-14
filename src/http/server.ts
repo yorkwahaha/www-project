@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { getHealthStatus } from '../milestone.js';
@@ -40,6 +41,8 @@ import {
   type RegistrationRouteOptions,
 } from './registration-routes.js';
 import { createUserSessionRouteHandlers } from './user-session-routes.js';
+import { createAdminAbuseRouteHandlers } from './admin-abuse-routes.js';
+import type { AbuseReviewRepository } from '../abuse/review-repository.js';
 import type { UserSessionRepository } from '../user-sessions/repository.js';
 import { createRequestMetrics, type RequestMetrics } from '../logging/metrics.js';
 import {
@@ -60,6 +63,95 @@ function isPublicMvpPagePollId(pollId: string): boolean {
   return POLL_ID_PATTERN.test(pollId) || pollId === PUBLIC_MVP_DEMO_POLL_SLUG;
 }
 
+function hasValidMetricsToken(req: IncomingMessage, expectedToken: string): boolean {
+  const raw = req.headers.authorization;
+  if (typeof raw !== 'string') {
+    return false;
+  }
+  const match = raw.match(/^Bearer ([^\s]+)$/);
+  if (!match) {
+    return false;
+  }
+  const presented = Buffer.from(match[1]!, 'utf8');
+  const expected = Buffer.from(expectedToken, 'utf8');
+  return presented.length === expected.length && timingSafeEqual(presented, expected);
+}
+
+/** Exact-match page routes served from public/. Keep in sync with public/*.html. */
+const STATIC_PAGE_FILES: Record<string, string> = {
+  '/': 'index.html',
+  '/polls/new': 'create-poll.html',
+  '/profile': 'profile.html',
+  '/login': 'login.html',
+  '/explore': 'explore.html',
+  '/faq': 'faq.html',
+  '/governance': 'governance.html',
+  '/admin': 'admin.html',
+  '/trust-levels': 'trust-levels.html',
+  '/my-polls': 'my-polls.html',
+  '/jury': 'jury.html',
+};
+
+/**
+ * Exact-match frontend assets served from public/frontend/.
+ * Keep in sync with the files on disk; tests/http/frontend-assets.test.ts
+ * asserts every file in that directory is served and unknown names 404.
+ */
+const FRONTEND_ASSET_FILES = new Set([
+  'account-center.js',
+  'admin-page.js',
+  'auth-state-copy.js',
+  'create-poll-page.js',
+  'creator-flow-copy.js',
+  'explore-page.js',
+  'faq-page.js',
+  'governance-page.js',
+  'home-feed.js',
+  'jury-page.js',
+  'login-page.js',
+  'login-state-logout.js',
+  'login-state-read.js',
+  'login-state-ui.js',
+  'my-polls-page.js',
+  'official-vote-pre-vote-hints.js',
+  'policy-ui-placeholders.js',
+  'poll-jury.js',
+  'poll-lifecycle-controls.js',
+  'poll-report.js',
+  'post-vote-quality-feedback.js',
+  'profile-completion-prompt.js',
+  'profile-page.js',
+  'public-create-poll-form-layout.js',
+  'public-creator-owned-poll-layout.js',
+  'public-keyboard-focus-a11y.js',
+  'public-mvp-demo.js',
+  'public-mvp-home.js',
+  'public-mvp-layout.js',
+  'public-mvp-ui.js',
+  'public-mvp.css',
+  'public-page-copy.js',
+  'public-poll-card.js',
+  'public-results-detail-layout.js',
+  'public-share-link-layout.js',
+  'public-unavailable-state.js',
+  'public-vote-detail-layout.js',
+  'quality-feedback-badge.js',
+  'registration-page.js',
+  'result-page.js',
+  'submission-privacy.js',
+  'vote-page.js',
+]);
+
+function frontendAssetContentType(assetName: string): string {
+  if (assetName.endsWith('.css')) {
+    return 'text/css; charset=utf-8';
+  }
+  if (assetName.endsWith('.svg')) {
+    return 'image/svg+xml';
+  }
+  return 'text/javascript; charset=utf-8';
+}
+
 export type HttpServerOptions = {
   pollService: PollService;
   submissionsPaused?: boolean;
@@ -78,10 +170,14 @@ export type HttpServerOptions = {
   abuseAudit?: AbuseAuditEventRepository;
   /** Session-center/account routes. Omitted routes answer 404. */
   userSessionRepository?: UserSessionRepository;
+  /** Admin abuse-review queue. Requires adminAuth to be configured. */
+  abuseReviewRepository?: AbuseReviewRepository;
   /** true = stdout JSON lines; function = custom sink; omitted = silent. */
   requestLog?: boolean | ((record: unknown) => void);
   /** Expose GET /metrics process counters when true. */
   metrics?: boolean;
+  /** When set, /metrics requires `Authorization: Bearer <token>` (else 404). */
+  metricsToken?: string;
   /**
    * Database readiness. Omitted probes stay unavailable and do not open a pool.
    * Throw or false both become a fixed 503 with no driver detail.
@@ -148,6 +244,13 @@ export function createHttpServer(options: HttpServerOptions) {
         adminAuth: options.adminAuth ?? null,
       })
     : null;
+  const abuseRoutes =
+    options.abuseReviewRepository && options.adminAuth
+      ? createAdminAbuseRouteHandlers({
+          reviewRepository: options.abuseReviewRepository,
+          adminAuth: options.adminAuth,
+        })
+      : null;
   const requestMetrics = createRequestMetrics();
   const requestLogSink: ((record: unknown) => void) | null =
     options.requestLog === true
@@ -206,7 +309,11 @@ export function createHttpServer(options: HttpServerOptions) {
           const message = '本次驗收暫停投票與參考回答。';
           res.setHeader('Cache-Control', 'no-store');
           if (votePage) {
-            res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.writeHead(503, {
+              'Content-Type': 'text/plain; charset=utf-8',
+              'X-Content-Type-Options': 'nosniff',
+              'Referrer-Policy': 'no-referrer',
+            });
             res.end(message);
           } else {
             sendJson(res, 503, { error: 'SUBMISSIONS_PAUSED', message });
@@ -250,7 +357,12 @@ export function createHttpServer(options: HttpServerOptions) {
         rateLimiter,
         options.abuseAudit ?? null,
         userSessionRoutes,
-        { enabled: options.metrics === true, metrics: requestMetrics },
+        {
+          enabled: options.metrics === true,
+          metrics: requestMetrics,
+          token: options.metricsToken?.trim() ? options.metricsToken : null,
+        },
+        abuseRoutes,
       );
     } catch {
       sendJson(res, 500, { error: 'INTERNAL_ERROR', message: 'Internal server error' });
@@ -401,7 +513,8 @@ async function routeRequest(
   rateLimiter: HttpRateLimiter | null,
   abuseAudit: AbuseAuditEventRepository | null,
   userSessionRoutes: ReturnType<typeof createUserSessionRouteHandlers> | null,
-  metricsControl: { enabled: boolean; metrics: RequestMetrics },
+  metricsControl: { enabled: boolean; metrics: RequestMetrics; token: string | null },
+  abuseRoutes: ReturnType<typeof createAdminAbuseRouteHandlers> | null,
 ): Promise<void> {
   const method = req.method ?? 'GET';
   const url = new URL(req.url ?? '/', 'http://localhost');
@@ -428,7 +541,11 @@ async function routeRequest(
   }
 
   if (path === '/metrics') {
-    if (method !== 'GET' || !metricsControl.enabled) {
+    if (
+      method !== 'GET' ||
+      !metricsControl.enabled ||
+      (metricsControl.token !== null && !hasValidMetricsToken(req, metricsControl.token))
+    ) {
       sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
       return;
     }
@@ -621,9 +738,22 @@ async function routeRequest(
     return;
   }
 
-  if (method === 'GET' && path === '/') {
-    await sendPublicFile(res, 'index.html', 'text/html; charset=utf-8');
+  const staticPageFile = STATIC_PAGE_FILES[path];
+  if (method === 'GET' && staticPageFile !== undefined) {
+    await sendPublicFile(res, staticPageFile, 'text/html; charset=utf-8');
     return;
+  }
+
+  if (method === 'GET' && path.startsWith('/frontend/')) {
+    const assetName = path.slice('/frontend/'.length);
+    if (FRONTEND_ASSET_FILES.has(assetName)) {
+      await sendPublicFile(
+        res,
+        `frontend/${assetName}`,
+        frontendAssetContentType(assetName),
+      );
+      return;
+    }
   }
 
   if (method === 'GET' && path === '/favicon.svg') {
@@ -631,145 +761,21 @@ async function routeRequest(
     return;
   }
 
-  if (method === 'GET' && path === '/frontend/public-mvp.css') {
-    await sendPublicFile(
-      res,
-      'frontend/public-mvp.css',
-      'text/css; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-mvp-ui.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-mvp-ui.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-share-link-layout.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-share-link-layout.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-mvp-layout.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-mvp-layout.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/auth-state-copy.js') {
-    await sendPublicFile(
-      res,
-      'frontend/auth-state-copy.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/login-state-ui.js') {
-    await sendPublicFile(
-      res,
-      'frontend/login-state-ui.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/login-state-read.js') {
-    await sendPublicFile(
-      res,
-      'frontend/login-state-read.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/login-state-logout.js') {
-    await sendPublicFile(
-      res,
-      'frontend/login-state-logout.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-mvp-demo.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-mvp-demo.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/policy-ui-placeholders.js') {
-    await sendPublicFile(
-      res,
-      'frontend/policy-ui-placeholders.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/result-page.js') {
-    await sendPublicFile(res, 'frontend/result-page.js', 'text/javascript; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-results-detail-layout.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-results-detail-layout.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-vote-detail-layout.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-vote-detail-layout.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/poll-lifecycle-controls.js') {
-    await sendPublicFile(
-      res,
-      'frontend/poll-lifecycle-controls.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/creator-flow-copy.js') {
-    await sendPublicFile(
-      res,
-      'frontend/creator-flow-copy.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/submission-privacy.js') {
-    await sendPublicFile(
-      res,
-      'frontend/submission-privacy.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
   const resultPageMatch = path.match(/^\/results\/([^/]+)$/);
   if (resultPageMatch && method === 'GET') {
@@ -964,166 +970,34 @@ async function routeRequest(
     return;
   }
 
-  if (method === 'GET' && path === '/frontend/create-poll-page.js') {
-    await sendPublicFile(
-      res,
-      'frontend/create-poll-page.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-create-poll-form-layout.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-create-poll-form-layout.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/vote-page.js') {
-    await sendPublicFile(res, 'frontend/vote-page.js', 'text/javascript; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/official-vote-pre-vote-hints.js') {
-    await sendPublicFile(
-      res,
-      'frontend/official-vote-pre-vote-hints.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/post-vote-quality-feedback.js') {
-    await sendPublicFile(
-      res,
-      'frontend/post-vote-quality-feedback.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/poll-report.js') {
-    await sendPublicFile(
-      res,
-      'frontend/poll-report.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/poll-jury.js') {
-    await sendPublicFile(
-      res,
-      'frontend/poll-jury.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/profile-page.js') {
-    await sendPublicFile(res, 'frontend/profile-page.js', 'text/javascript; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/account-center.js') {
-    await sendPublicFile(res, 'frontend/account-center.js', 'text/javascript; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/profile-completion-prompt.js') {
-    await sendPublicFile(
-      res,
-      'frontend/profile-completion-prompt.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/polls/new') {
-    await sendPublicFile(res, 'create-poll.html', 'text/html; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/profile') {
-    await sendPublicFile(res, 'profile.html', 'text/html; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/login') {
-    await sendPublicFile(res, 'login.html', 'text/html; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/login-page.js') {
-    await sendPublicFile(res, 'frontend/login-page.js', 'text/javascript; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/registration-page.js') {
-    await sendPublicFile(
-      res,
-      'frontend/registration-page.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/explore') {
-    await sendPublicFile(res, 'explore.html', 'text/html; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/faq') {
-    await sendPublicFile(res, 'faq.html', 'text/html; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/governance') {
-    await sendPublicFile(res, 'governance.html', 'text/html; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/governance-page.js') {
-    await sendPublicFile(
-      res,
-      'frontend/governance-page.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/admin') {
-    await sendPublicFile(res, 'admin.html', 'text/html; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/admin-page.js') {
-    await sendPublicFile(res, 'frontend/admin-page.js', 'text/javascript; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/faq-page.js') {
-    await sendPublicFile(res, 'frontend/faq-page.js', 'text/javascript; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/trust-levels') {
-    await sendPublicFile(res, 'trust-levels.html', 'text/html; charset=utf-8');
-    return;
-  }
 
   if (method === 'GET' && path === '/jury-assignments') {
     await pollRoutes.handleListJuryAssignments(req, res);
     return;
   }
 
-  if (method === 'GET' && path === '/jury') {
-    await sendPublicFile(res, 'jury.html', 'text/html; charset=utf-8');
-    return;
-  }
 
   const juryPageMatch = path.match(/^\/jury\/([^/]+)$/);
   if (juryPageMatch && method === 'GET') {
@@ -1136,100 +1010,16 @@ async function routeRequest(
     return;
   }
 
-  if (method === 'GET' && path === '/frontend/jury-page.js') {
-    await sendPublicFile(res, 'frontend/jury-page.js', 'text/javascript; charset=utf-8');
-    return;
-  }
-  if (method === 'GET' && path === '/my-polls') {
-    await sendPublicFile(res, 'my-polls.html', 'text/html; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/my-polls-page.js') {
-    await sendPublicFile(
-      res,
-      'frontend/my-polls-page.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-creator-owned-poll-layout.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-creator-owned-poll-layout.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/explore-page.js') {
-    await sendPublicFile(
-      res,
-      'frontend/explore-page.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/home-feed.js') {
-    await sendPublicFile(res, 'frontend/home-feed.js', 'text/javascript; charset=utf-8');
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-mvp-home.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-mvp-home.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-poll-card.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-poll-card.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-unavailable-state.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-unavailable-state.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/quality-feedback-badge.js') {
-    await sendPublicFile(
-      res,
-      'frontend/quality-feedback-badge.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-page-copy.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-page-copy.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
-  if (method === 'GET' && path === '/frontend/public-keyboard-focus-a11y.js') {
-    await sendPublicFile(
-      res,
-      'frontend/public-keyboard-focus-a11y.js',
-      'text/javascript; charset=utf-8',
-    );
-    return;
-  }
 
   const votePageMatch = path.match(/^\/vote\/([^/]+)$/);
   if (votePageMatch && method === 'GET') {
@@ -1271,6 +1061,44 @@ async function routeRequest(
       handleAdminRouteError(res, err);
       return;
     }
+    const abuseCasesMatch = path.match(
+      /^\/admin\/abuse-cases(?:\/([^/]+)(?:\/(actions|events))?)?$/,
+    );
+    if (abuseCasesMatch) {
+      const abuseCaseId = abuseCasesMatch[1];
+      const abuseSubPath = abuseCasesMatch[2];
+      if (abuseCaseId !== undefined && !POLL_ID_PATTERN.test(abuseCaseId)) {
+        sendJson(res, 400, { error: 'INVALID_CASE_ID', message: 'Invalid case id' });
+        return;
+      }
+      if (!abuseRoutes) {
+        sendJson(res, 404, { error: 'NOT_FOUND', message: 'Not found' });
+        return;
+      }
+      if (abuseCaseId === undefined && method === 'GET') {
+        await abuseRoutes.handleGetAbuseCases(req, res, principal, url.searchParams);
+        return;
+      }
+      if (abuseCaseId === undefined && method === 'POST') {
+        await abuseRoutes.handlePostAbuseCase(req, res, principal);
+        return;
+      }
+      if (abuseCaseId !== undefined && abuseSubPath === 'actions' && method === 'POST') {
+        await abuseRoutes.handlePostAbuseCaseAction(req, res, principal, abuseCaseId);
+        return;
+      }
+      if (abuseCaseId !== undefined && abuseSubPath === 'events' && method === 'POST') {
+        await abuseRoutes.handlePostAbuseCaseEvents(req, res, principal, abuseCaseId);
+        return;
+      }
+      if (abuseCaseId !== undefined && abuseSubPath === undefined && method === 'GET') {
+        await abuseRoutes.handleGetAbuseCase(req, res, principal, abuseCaseId);
+        return;
+      }
+      sendJson(res, 405, { error: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' });
+      return;
+    }
+
     const adminUserRevokeMatch = path.match(/^\/admin\/users\/([^/]+)\/revoke-sessions$/);
     if (adminUserRevokeMatch && method === 'POST') {
       const targetUserId = adminUserRevokeMatch[1]!;
@@ -1389,6 +1217,8 @@ async function sendPublicFile(
     'Content-Type': contentType,
     'Content-Length': Buffer.byteLength(body),
     'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy':
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'",
   });

@@ -245,7 +245,7 @@ describe('public voting page', () => {
     ).rejects.toThrow('目前無法完成這次投票。');
   });
 
-  it('renders preview-only success copy when demo mode', async () => {
+  it('renders demo success copy without a preview-only feedback placeholder', async () => {
     const { renderVoteSuccess } = await loadVotePageModule();
     const root = createRoot();
 
@@ -255,9 +255,8 @@ describe('public voting page', () => {
     expect(text[0]).toMatch(/展示未來的使用方式/);
     expect(text.join(' ')).toMatch(/不會儲存/);
     expect(text.join(' ')).toMatch(/票數或百分比/);
-    expect(text.join(' ')).toMatch(/投票後可協助回饋題目品質/);
-    expect(text.join(' ')).toMatch(/不是單純按讚/);
-    expect(text.join(' ')).toMatch(/有點無言／不知道該怎麼說/);
+    expect(text.join(' ')).not.toMatch(/投票後可協助回饋題目品質/);
+    expect(text.join(' ')).not.toMatch(/展示用，尚未開放/);
     const resultLink = root.children.find((child) => child.tagName === 'a');
     expect(resultLink?.href).toBe('/results/demo');
   });
@@ -272,7 +271,7 @@ describe('public voting page', () => {
     const text = collectText(root);
     expect(text[0]).toBe('投票已送出，感謝參與。');
     expect(text.join(' ')).toMatch(/收集中結果頁不顯示票數或百分比/);
-    expect(text.join(' ')).toMatch(/站內通知/);
+    expect(text.join(' ')).not.toMatch(/站內通知/);
     expect(text.join(' ')).toMatch(/這題給你的感覺是？/);
     expect(text.join(' ')).toMatch(
       /回饋只用來累計題目品質，不會記錄你選了哪個選項。/,

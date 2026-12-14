@@ -69,8 +69,6 @@ import {
   mountUiMockPreviewChrome,
   parseUiMockState,
   renderVotePagePolicyPanels,
-  renderVoteQualityFeedbackPreview,
-  renderVoteSuccessPolicyExtras,
 } from './policy-ui-placeholders.js';
 
 export const VOTE_SUCCESS_MESSAGE = PUBLIC_VOTE_SUCCESS_MESSAGE;
@@ -217,12 +215,7 @@ export function renderVoteSuccess(
     : PUBLIC_VOTE_SUCCESS_RESULT_HINT;
   root.append(hint);
 
-  if (demoOnly) {
-    renderVoteQualityFeedbackPreview(root);
-  } else {
-    mountPostVoteQualityFeedback(root, { pollId, fetchImpl, userId });
-  }
-  renderVoteSuccessPolicyExtras(root);
+  mountPostVoteQualityFeedback(root, { pollId, fetchImpl, userId });
 
   const link = root.ownerDocument.createElement('a');
   link.className = 'mvp-action-link';

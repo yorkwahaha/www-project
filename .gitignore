@@ -9,3 +9,5 @@ coverage/
 .claude/
 .tmp-chrome-home-desktop/
 design-drafts/
+.codegraph/
+docker-compose.test.override.yml
